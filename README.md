@@ -721,7 +721,7 @@ pip install -r backend/requirements.txt
 ### Configure environment
 
 ```bash
-cp .env.example .env
+cp backend/.env.example backend/.env
 ```
 
 ### Start infrastructure
@@ -733,7 +733,8 @@ docker compose up -d postgres redis
 ### Run backend
 
 ```bash
-uvicorn backend.app.main:app --reload
+cd backend
+uvicorn app.main:app --reload
 ```
 
 ---

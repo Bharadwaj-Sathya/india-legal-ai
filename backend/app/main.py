@@ -20,7 +20,7 @@ load_dotenv()
 
 APP_NAME = os.getenv("APP_NAME", "Indian Legal AI")
 DEBUG = os.getenv("DEBUG", "False") == "True"
-APP_VERSION = os.getenv("APP_VERSION")
+APP_VERSION = os.getenv("APP_VERSION", "0.1.0")
 
 # -------------------------------------------------
 # Logging

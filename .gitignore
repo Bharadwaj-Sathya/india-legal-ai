@@ -104,3 +104,6 @@ docker-compose.local.yml
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Jupyter backups
+.ipynb_checkpoints/

@@ -1,0 +1,6 @@
+-r requirements.txt
+
+pytest==9.2.0
+
+# Opens app/notebooks/RAG.ipynb
+jupyterlab==4.6.3

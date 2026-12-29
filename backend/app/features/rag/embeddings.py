@@ -4,7 +4,6 @@ from pathlib import Path
 
 import torch
 from langchain_chroma import Chroma
-from langchain_core.documents import Document
 from langchain_huggingface import HuggingFaceEmbeddings
 
 
@@ -49,34 +48,6 @@ def ingestion_device() -> str:
             return "cuda"
 
     return "cpu"
-
-
-# ============================================================
-# CREATE VECTOR STORE
-# ============================================================
-
-def create_vectorstore(
-    documents: list[Document],
-    persist_directory: str | Path,
-    model: str = DEFAULT_MODEL,
-    collection_name: str = DEFAULT_COLLECTION,
-) -> Chroma:
-    """
-    Create a Chroma vector database from documents.
-
-    Embeddings are generated locally.
-    """
-
-    embeddings = create_embeddings(model, device=ingestion_device())
-
-    vectorstore = Chroma.from_documents(
-        documents=documents,
-        embedding=embeddings,
-        persist_directory=str(persist_directory),
-        collection_name=collection_name,
-    )
-
-    return vectorstore
 
 
 # ============================================================
