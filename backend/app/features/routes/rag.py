@@ -153,10 +153,7 @@ def get_llm():
 
     if _llm is None:
 
-        _llm = create_llm(
-            model="llama3.2",
-            temperature=0,
-        )
+        _llm = create_llm()
 
     return _llm
 

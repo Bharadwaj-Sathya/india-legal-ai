@@ -207,6 +207,11 @@ def create_query_analyzer(
         model=model,
         temperature=0,
         format="json",
+        # On the CPU, so it does not push the answer model out of GPU
+        # memory; reloading that model delays every answer.
+        num_gpu=0,
+        num_predict=200,
+        keep_alive="30m",
     )
 
 

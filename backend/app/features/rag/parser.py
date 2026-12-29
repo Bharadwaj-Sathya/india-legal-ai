@@ -17,10 +17,11 @@ from langchain_core.documents import Document
 # 50A. Obligation...
 #
 # The space after the number is optional: the BNS and BSA PDFs
-# print "57.Whoever abets..." and "1.(1) This Act...".
+# print "57.Whoever abets..." and "1.(1) This Act...". Only after a
+# full stop, or text such as "21)] as may be" would match.
 #
 SECTION_HEADING_PATTERN = re.compile(
-    r"""^[ \t]*["']?(\d+[A-Za-z]?)[.)\-:][ \t]*(?=[^\s\d])(.+?)["']?[ \t]*$"""
+    r"""^[ \t]*["']?(\d+[A-Za-z]?)(?:\.[ \t]*|[)\-:][ \t]+)(?=[^\s\d])(.+?)["']?[ \t]*$"""
 )
 
 

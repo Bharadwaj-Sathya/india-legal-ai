@@ -6,6 +6,7 @@ import pytest
 from langchain_core.documents import Document
 
 from app.features.rag import retriever
+from app.features.rag.generator import build_messages, stream_answer
 from app.features.rag.parser import extract_section_heading, is_footnote, parse_legal_sections
 from app.features.rag.query_analyzer import analyze_query, normalize_act
 
@@ -74,7 +75,7 @@ def test_section_headings(line, section):
     assert extract_section_heading(line)[0] == section
 
 
-@pytest.mark.parametrize("line", ["20.7.1994 is the date", "2.50 rupees"])
+@pytest.mark.parametrize("line", ["20.7.1994 is the date", "2.50 rupees", "21)] as may be mentioned in the order"])
 def test_numbers_are_not_headings(line):
     assert extract_section_heading(line) is None
 
@@ -170,3 +171,18 @@ def test_filter_from_the_caller_wins(no_llm):
     store = make_store(("ipc_1860", "302", "a"), ("bns_2023", "302", "b"))
     results = retriever.retrieve(store, "Section 302 IPC", filter={"act": "bns_2023"})
     assert found(results) == [("bns_2023", "302")]
+
+
+# ── Answer prompt ───────────────────────────────────────────
+
+def test_sources_are_labelled_with_readable_act_names():
+    documents = make_store(
+        ("bns_2023", "103", "murder text"), ("constitution_of_india", "21", "life text")
+    ).documents
+    prompt = build_messages("a question", documents)[1][1]
+    assert "Section 103, Bharatiya Nyaya Sanhita, 2023 (BNS)\nmurder text" in prompt
+    assert "Article 21, Constitution of India\nlife text" in prompt
+
+
+def test_no_sources_never_reaches_the_model():
+    assert "could not find" in "".join(stream_answer("a question", [], llm=None))
