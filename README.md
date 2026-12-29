@@ -12,6 +12,26 @@ The system retrieves relevant provisions from authoritative legal documents, com
 
 ---
 
+## 📸 Screenshots
+
+**Home**
+
+![Home page with the question box and example questions](docs/screenshots/home.webp)
+
+**Chat:** answers in simple words, with the law they come from
+
+![Chat answer about cheating, with its sources](docs/screenshots/chat.webp)
+
+**Browse Laws:** every central Act, searchable by name
+
+![List of central laws](docs/screenshots/browse.webp)
+
+**Compare Laws:** old and new sections side by side
+
+![IPC Section 302 beside BNS Section 103](docs/screenshots/compare.webp)
+
+---
+
 ## 🎯 Problem
 
 Indian legal information is extensive, fragmented, and often difficult to understand.
