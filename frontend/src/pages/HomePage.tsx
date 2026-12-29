@@ -2,7 +2,6 @@ import heroImg from '@/assets/supreme_court_of_india.png'
 import { useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
-import { motion, MotionConfig } from 'framer-motion'
 import { Paperclip, Send, RefreshCw, ArrowRight, ChevronDown, ShieldCheck, FileText, Lightbulb, BookOpen, Scale, GitCompare, Bookmark } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Textarea } from '@/components/ui/textarea'
@@ -63,30 +62,30 @@ const CHIP_SET_B = [
 
 function HeroSection() {
   return (
-    <section className="dashboard-hero relative w-full h-[320px] overflow-hidden mb-5">
+    <section className="relative mb-5 h-80 w-full overflow-hidden bg-card">
       {/* Background image */}
       <img
         src={heroImg}
         alt="Supreme Court of India"
-        className="hero-image absolute h-full object-cover"
+        className="absolute inset-y-0 right-0 h-full w-full max-w-none object-cover object-[62%_top] sm:w-[70%] sm:object-center sm:mask-[linear-gradient(to_right,transparent,rgb(0_0_0/0.08)_18%,#000_55%)]"
       />
-      <div className="hero-overlay absolute inset-0" />
+      <div className="absolute inset-0 bg-linear-to-r from-card via-card/85 via-75% to-card/40 sm:via-card/90 sm:via-45% sm:to-transparent" />
       {/* Watermark */}
-      <p className="hero-watermark absolute bottom-14 right-7 text-xs font-semibold leading-6 tracking-widest uppercase text-right select-none">
+      <p className="absolute top-14 right-7 hidden w-26 text-xs text-muted-foreground sm:block font-semibold leading-6 tracking-widest uppercase text-right select-none">
         JUSTICE LIBERTY EQUALITY FOR ALL
       </p>
       {/* Content */}
       <div className="relative z-10 flex h-full flex-col justify-center px-7 py-8">
-        <p className="hero-eyebrow text-sm font-semibold tracking-[0.18em] uppercase mb-3">
+        <p className="text-sm text-muted-foreground font-semibold tracking-[0.18em] uppercase mb-3">
           YOUR AI LEGAL ASSISTANT
         </p>
-        <h1 className="hero-title text-4xl font-bold tracking-tight mb-3 leading-[1.15] lg:text-5xl">
+        <h1 className="text-4xl font-bold tracking-tight mb-3 leading-[1.15] lg:text-5xl">
           Understand Indian Laws<br />with Confidence
         </h1>
-        <p className="hero-description text-lg leading-7 mb-7 max-w-2xl">
+        <p className="text-lg text-muted-foreground leading-7 mb-7 max-w-2xl">
           Get clear, accurate and easy-to-understand answers from the Constitution, criminal laws, and major Indian Acts.
         </p>
-        <div className="hero-features flex flex-wrap gap-7 text-sm">
+        <div className="flex flex-wrap gap-7 text-sm">
           <span className="flex items-center gap-2"><ShieldCheck className="h-7 w-7 rounded-full bg-emerald-50 p-1.5 text-emerald-600" />Cited from official sources</span>
           <span className="flex items-center gap-2"><FileText className="h-7 w-7 rounded-full bg-blue-50 p-1.5 text-blue-600" />Includes latest &amp; historical laws</span>
           <span className="flex items-center gap-2"><Lightbulb className="h-7 w-7 rounded-full bg-amber-50 p-1.5 text-amber-500" />Simple explanations</span>
@@ -103,18 +102,16 @@ function QuickActionGrid() {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mb-6">
       {QUICK_ACTIONS.map((card) => (
-        <motion.div
+        <div
           key={card.title}
-          whileHover={{ scale: 1.02, borderColor: 'hsl(var(--primary))' }}
-          transition={{ duration: 0.15 }}
           onClick={() => dispatch(setChatInput(card.title))}
-          className="cursor-pointer min-h-[110px] rounded-xl border border-border bg-card p-4 shadow-sm hover:bg-muted/30 transition-colors"
+          className="cursor-pointer min-h-[110px] rounded-xl border border-border bg-card p-4 shadow-sm transition hover:border-primary hover:bg-muted/30 motion-safe:hover:scale-[1.02]"
         >
           <div className="flex items-start gap-3">
             <div className={cn('rounded-xl p-2', card.iconClass)}><card.icon className="h-5 w-5" /></div>
             <div><p className="text-sm font-medium text-foreground mb-2">{card.title}</p><p className="text-xs leading-5 text-muted-foreground">{card.description}</p></div>
           </div>
-        </motion.div>
+        </div>
       ))}
     </div>
   )
@@ -223,12 +220,10 @@ function FeatureCards() {
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pb-4">
       {FEATURE_CARDS.map((card) => (
-        <motion.div
+        <div
           key={card.title}
-          whileHover={{ scale: 1.02, borderColor: 'hsl(var(--primary))' }}
-          transition={{ duration: 0.15 }}
           onClick={() => navigate(card.route)}
-          className="cursor-pointer rounded-xl border border-border bg-card p-5 shadow-sm hover:bg-muted/30 transition-colors"
+          className="cursor-pointer rounded-xl border border-border bg-card p-5 shadow-sm transition hover:border-primary hover:bg-muted/30 motion-safe:hover:scale-[1.02]"
         >
           <div className="flex items-start gap-3">
             <div className={cn('rounded-xl p-2.5', card.iconClass)}><card.icon className="h-6 w-6" /></div>
@@ -236,7 +231,7 @@ function FeatureCards() {
             <p className="text-xs leading-5 text-muted-foreground">{card.description}</p></div>
             <ArrowRight className="mt-3 h-5 w-5 text-slate-700 shrink-0" />
           </div>
-        </motion.div>
+        </div>
       ))}
     </div>
   )
@@ -244,35 +239,31 @@ function FeatureCards() {
 
 // ─── HomePage ─────────────────────────────────────────────────────────────────
 
-export { QUICK_ACTIONS, FEATURE_CARDS, CHIP_SET_A, CHIP_SET_B }
-
 export default function HomePage() {
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="flex h-screen overflow-hidden bg-background">
-        {/* Left sidebar */}
-        <Sidebar />
+    <div className="flex h-screen overflow-hidden bg-background">
+      {/* Left sidebar */}
+      <Sidebar />
 
-        {/* Workspace: one shared header above the content and right sidebar */}
-        <div className="flex-1 flex min-w-0 min-h-0 flex-col">
-          {/* Sticky header spans the main workspace and right sidebar. */}
-          <div className="sticky top-0 z-10">
-            <Header />
-          </div>
-          <div className="flex min-h-0 flex-1">
-            {/* Scrollable main panel */}
-            <main className="scrollbar-hidden min-h-0 flex-1 overflow-y-auto bg-background p-6 xl:p-7">
-              <HeroSection />
-              <QuickActionGrid />
-              <ChatInput />
-              <FeatureCards />
-            </main>
+      {/* Workspace: one shared header above the content and right sidebar */}
+      <div className="flex-1 flex min-w-0 min-h-0 flex-col">
+        {/* Sticky header spans the main workspace and right sidebar. */}
+        <div className="sticky top-0 z-10">
+          <Header />
+        </div>
+        <div className="flex min-h-0 flex-1">
+          {/* Scrollable main panel */}
+          <main className="scrollbar-hidden min-h-0 flex-1 overflow-y-auto bg-background p-6 xl:p-7">
+            <HeroSection />
+            <QuickActionGrid />
+            <ChatInput />
+            <FeatureCards />
+          </main>
 
-            {/* Right panel */}
-            <RightPanel />
-          </div>
+          {/* Right panel */}
+          <RightPanel />
         </div>
       </div>
-    </MotionConfig>
+    </div>
   )
 }

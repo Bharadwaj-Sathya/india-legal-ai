@@ -1,8 +1,7 @@
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
-import { v4 as uuidv4 } from 'uuid'
+import { createSlice, nanoid, type PayloadAction } from '@reduxjs/toolkit'
 
 export interface RecentQuery {
-  id: string        // uuid v4
+  id: string        // nanoid
   text: string      // query text
   timestamp: string // ISO 8601 string
 }
@@ -28,7 +27,7 @@ const uiSlice = createSlice({
     },
     addRecentQuery(state, action: PayloadAction<{ text: string }>) {
       const newQuery: RecentQuery = {
-        id: uuidv4(),
+        id: nanoid(),
         text: action.payload.text,
         timestamp: new Date().toISOString(),
       }

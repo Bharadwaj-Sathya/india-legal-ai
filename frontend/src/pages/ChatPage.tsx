@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { motion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import Header from "../components/Header";
@@ -1086,12 +1085,7 @@ export default function Chat() {
 
         <div className="flex min-h-0 flex-1">
           <main className="scrollbar-hidden flex min-h-0 flex-1 flex-col overflow-y-auto bg-background">
-            <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, ease: "easeOut" }}
-              className="flex min-h-0 flex-1 flex-col"
-            >
+            <div className="flex min-h-0 flex-1 flex-col transition duration-350 ease-out motion-safe:starting:translate-y-3.5 motion-safe:starting:opacity-0">
               <div className="shrink-0 border-b border-border bg-card px-8 py-5">
                 <div className="flex items-center">
                   <div className="flex items-center gap-3">
@@ -1209,7 +1203,7 @@ export default function Chat() {
                               )}
 
                               {chatMessage.content && (
-                                <div className="legal-markdown text-[14px] leading-7 text-foreground/90">
+                                <div className="text-[14px] leading-7 text-foreground/90">
                                   <ReactMarkdown
                                     components={{
                                       h1: ({ children }) => (
@@ -1473,7 +1467,7 @@ export default function Chat() {
                   </p>
                 </div>
               </div>
-            </motion.div>
+            </div>
           </main>
 
           <RightPanel />

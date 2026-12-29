@@ -3,7 +3,6 @@ import { GlobeLock, Landmark, Quote } from 'lucide-react'
 import type { RootState } from '@/store/store'
 import { setChatInput } from '@/store/slices/uiSlice'
 import type { RecentQuery } from '@/store/slices/uiSlice'
-import { Badge } from '@/components/ui/badge'
 
 const SEED_QUERIES: RecentQuery[] = [
   { id: '1', text: 'What is Section 420?', timestamp: '2 minutes ago' },
@@ -69,10 +68,10 @@ export default function RightPanel() {
     >
       {/* Official Sources Badge */}
       <div className="rounded-xl bg-card border border-border p-4 shadow-sm">
-      <Badge variant="success" className="official-badge justify-center gap-2 text-center w-full rounded-lg border-transparent py-2 font-medium">
-        <GlobeLock className="text-green-700 h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="text-green-700">Powered by Official Sources</span>
-      </Badge>
+      <div className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-100 px-2.5 py-2 text-xs font-medium text-emerald-800 dark:bg-emerald-900/35 dark:text-emerald-300">
+        <GlobeLock className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>Powered by Official Sources</span>
+      </div>
 
       {/* Law card */}
       <div className="flex items-center gap-3 pt-4">

@@ -1,37 +1,12 @@
 // Feature: home-page-ui, Integration: HomePage full render
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { PersistGate } from 'redux-persist/integration/react'
 import { ThemeProvider } from 'next-themes'
 import { MemoryRouter } from 'react-router-dom'
-import { MotionConfig } from 'framer-motion'
 import { store, persistor } from '@/store/store'
 import HomePage from './HomePage'
-
-// Mock framer-motion to avoid animation issues in tests
-// Strip framer-motion-specific props so they don't bleed into DOM elements
-vi.mock('framer-motion', async () => {
-  const actual = await vi.importActual<typeof import('framer-motion')>('framer-motion')
-  const motionProps = new Set([
-    'initial', 'animate', 'exit', 'whileHover', 'whileTap', 'whileFocus',
-    'whileDrag', 'whileInView', 'transition', 'variants', 'drag',
-    'dragConstraints', 'layout', 'layoutId', 'onAnimationStart',
-    'onAnimationComplete', 'onUpdate',
-  ])
-  return {
-    ...actual,
-    motion: {
-      div: ({ children, ...props }: Record<string, unknown>) => {
-        const domProps: Record<string, unknown> = {}
-        for (const key of Object.keys(props)) {
-          if (!motionProps.has(key)) domProps[key] = props[key]
-        }
-        return <div {...(domProps as React.HTMLAttributes<HTMLDivElement>)}>{children as React.ReactNode}</div>
-      },
-    },
-  }
-})
 
 function TestWrapper({ children }: { children: React.ReactNode }) {
   return (
@@ -39,9 +14,7 @@ function TestWrapper({ children }: { children: React.ReactNode }) {
       <PersistGate loading={null} persistor={persistor}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
           <MemoryRouter>
-            <MotionConfig reducedMotion="always">
-              {children}
-            </MotionConfig>
+            {children}
           </MemoryRouter>
         </ThemeProvider>
       </PersistGate>
