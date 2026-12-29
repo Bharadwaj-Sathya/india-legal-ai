@@ -75,6 +75,7 @@ temp/
 *.swo
 
 # Local databases and vector indexes
+/backend/app/vector_db/
 *.db
 *.sqlite
 *.sqlite3
