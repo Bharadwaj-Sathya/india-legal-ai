@@ -22,7 +22,7 @@ function RecentQueryItem({ text, timestamp, onClick }: RecentQueryItemProps) {
   return (
     <button
       onClick={() => onClick(text)}
-      className="w-full text-left group py-4 first:pt-2"
+      className="w-full text-left group py-4 first:pt-2 transition hover:translate-x-1"
     >
       <p className="text-sm text-foreground group-hover:text-primary transition-colors">
         {text}

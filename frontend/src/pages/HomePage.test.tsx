@@ -6,7 +6,7 @@ import { PersistGate } from 'redux-persist/integration/react'
 import { ThemeProvider } from 'next-themes'
 import { MemoryRouter } from 'react-router-dom'
 import { store, persistor } from '@/store/store'
-import HomePage from './HomePage'
+import App from '../App'
 
 function TestWrapper({ children }: { children: React.ReactNode }) {
   return (
@@ -26,7 +26,7 @@ describe('HomePage integration smoke test', () => {
   it('renders without throwing and has key landmarks', () => {
     render(
       <TestWrapper>
-        <HomePage />
+        <App />
       </TestWrapper>
     )
 

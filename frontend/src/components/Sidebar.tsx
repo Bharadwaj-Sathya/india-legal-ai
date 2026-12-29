@@ -49,13 +49,11 @@ function NavItemComponent({ item, isActive }: { item: NavItemData; isActive: boo
     <Link
       to={item.href}
       className={cn(
-        'flex items-center gap-3 px-3 py-3 rounded-lg text-base transition-colors',
-        isActive
-          ? 'bg-slate-700/80 text-white font-medium shadow-sm'
-          : 'text-slate-200 hover:bg-slate-800 hover:text-white'
+        'group relative flex h-12 items-center gap-3 rounded-lg px-3 text-base transition active:scale-[0.98]',
+        isActive ? 'font-medium text-white' : 'text-slate-200 hover:bg-white/5 hover:text-white'
       )}
     >
-      <Icon className="h-4 w-4 shrink-0" />
+      <Icon className="h-4 w-4 shrink-0 transition group-hover:scale-110" />
       <span>{item.label}</span>
     </Link>
   )
@@ -63,8 +61,18 @@ function NavItemComponent({ item, isActive }: { item: NavItemData; isActive: boo
 
 function SidebarNav() {
   const { pathname } = useLocation()
+  const active = NAV_ITEMS.findIndex((item) => item.href === pathname)
+
   return (
-    <nav className="px-2 py-3 space-y-0.5">
+    <nav className="relative space-y-0.5 px-2 py-3">
+      {/* Highlight that slides to the active item: 48px tall plus a 2px gap */}
+      <div
+        className={cn(
+          'absolute inset-x-2 top-3 h-12 rounded-lg bg-slate-700/80 shadow-sm transition duration-500',
+          active < 0 && 'opacity-0'
+        )}
+        style={{ transform: `translateY(${Math.max(active, 0) * 50}px)` }}
+      />
       {NAV_ITEMS.map((item) => (
         <NavItemComponent
           key={item.href}
@@ -87,7 +95,7 @@ function LegalResourcesSection() {
           <li key={r.href}>
             <Link
               to={r.href}
-              className="flex items-center gap-3 text-sm text-slate-100 hover:text-white transition-colors truncate"
+              className="flex items-center gap-3 text-sm text-slate-100 hover:translate-x-1 hover:text-white transition truncate"
             >
               <FileText className="h-4 w-4 shrink-0 text-slate-300" />
               {r.label}
@@ -97,9 +105,9 @@ function LegalResourcesSection() {
         <li>
           <Link
             to="/browse-laws"
-            className="flex items-center justify-between text-sm text-slate-100 hover:text-white transition-colors pt-1"
+            className="flex items-center justify-between group text-sm text-slate-100 hover:text-white transition pt-1"
           >
-            <span className="flex items-center gap-3"><ClipboardList className="h-4 w-4" />More Acts</span><ChevronRight className="h-4 w-4" />
+            <span className="flex items-center gap-3"><ClipboardList className="h-4 w-4" />More Acts</span><ChevronRight className="h-4 w-4 transition group-hover:translate-x-1" />
           </Link>
         </li>
       </ul>

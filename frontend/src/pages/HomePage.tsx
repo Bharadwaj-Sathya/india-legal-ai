@@ -8,9 +8,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { setChatInput, addRecentQuery } from '@/store/slices/uiSlice'
 import type { RootState } from '@/store/store'
 import { cn } from '@/lib/utils'
-import Sidebar from '@/components/Sidebar'
-import Header from '@/components/Header'
-import RightPanel from '@/components/RightPanel'
+import { stagger } from '@/lib/motion'
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -67,7 +65,7 @@ function HeroSection() {
       <img
         src={heroImg}
         alt="Supreme Court of India"
-        className="absolute inset-y-0 right-0 h-full w-full max-w-none object-cover object-[62%_top] sm:w-[70%] sm:object-center sm:mask-[linear-gradient(to_right,transparent,rgb(0_0_0/0.08)_18%,#000_55%)]"
+        className="absolute inset-y-0 right-0 h-full origin-right animate-settle w-full max-w-none object-cover object-[62%_top] sm:w-[70%] sm:object-center sm:mask-[linear-gradient(to_right,transparent,rgb(0_0_0/0.08)_18%,#000_55%)]"
       />
       <div className="absolute inset-0 bg-linear-to-r from-card via-card/85 via-75% to-card/40 sm:via-card/90 sm:via-45% sm:to-transparent" />
       {/* Watermark */}
@@ -76,16 +74,16 @@ function HeroSection() {
       </p>
       {/* Content */}
       <div className="relative z-10 flex h-full flex-col justify-center px-7 py-8">
-        <p className="text-sm text-muted-foreground font-semibold tracking-[0.18em] uppercase mb-3">
+        <p className="text-sm text-muted-foreground font-semibold tracking-[0.18em] uppercase mb-3 animate-rise">
           YOUR AI LEGAL ASSISTANT
         </p>
-        <h1 className="text-4xl font-bold tracking-tight mb-3 leading-[1.15] lg:text-5xl">
+        <h1 className="text-4xl font-bold tracking-tight mb-3 leading-[1.15] lg:text-5xl animate-rise" style={stagger(1)}>
           Understand Indian Laws<br />with Confidence
         </h1>
-        <p className="text-lg text-muted-foreground leading-7 mb-7 max-w-2xl">
+        <p className="text-lg text-muted-foreground leading-7 mb-7 max-w-2xl animate-rise" style={stagger(2)}>
           Get clear, accurate and easy-to-understand answers from the Constitution, criminal laws, and major Indian Acts.
         </p>
-        <div className="flex flex-wrap gap-7 text-sm">
+        <div className="flex flex-wrap gap-7 text-sm animate-rise" style={stagger(3)}>
           <span className="flex items-center gap-2"><ShieldCheck className="h-7 w-7 rounded-full bg-emerald-50 p-1.5 text-emerald-600" />Cited from official sources</span>
           <span className="flex items-center gap-2"><FileText className="h-7 w-7 rounded-full bg-blue-50 p-1.5 text-blue-600" />Includes latest &amp; historical laws</span>
           <span className="flex items-center gap-2"><Lightbulb className="h-7 w-7 rounded-full bg-amber-50 p-1.5 text-amber-500" />Simple explanations</span>
@@ -101,14 +99,15 @@ function QuickActionGrid() {
   const dispatch = useDispatch()
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mb-6">
-      {QUICK_ACTIONS.map((card) => (
+      {QUICK_ACTIONS.map((card, index) => (
         <div
           key={card.title}
           onClick={() => dispatch(setChatInput(card.title))}
-          className="cursor-pointer min-h-[110px] rounded-xl border border-border bg-card p-4 shadow-sm transition hover:border-primary hover:bg-muted/30 motion-safe:hover:scale-[1.02]"
+          className="group cursor-pointer min-h-[110px] rounded-xl border border-border bg-card p-4 shadow-sm animate-rise transition hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/10 active:translate-y-0 active:scale-[0.98]"
+          style={stagger(index, 200)}
         >
           <div className="flex items-start gap-3">
-            <div className={cn('rounded-xl p-2', card.iconClass)}><card.icon className="h-5 w-5" /></div>
+            <div className={cn('rounded-xl p-2 transition group-hover:scale-110', card.iconClass)}><card.icon className="h-5 w-5" /></div>
             <div><p className="text-sm font-medium text-foreground mb-2">{card.title}</p><p className="text-xs leading-5 text-muted-foreground">{card.description}</p></div>
           </div>
         </div>
@@ -147,7 +146,7 @@ function ChatInput() {
   }
 
   return (
-    <div className="rounded-xl border border-border bg-card p-3 mb-6 shadow-sm">
+    <div className="rounded-xl border border-border bg-card p-3 mb-6 shadow-sm animate-rise" style={stagger(0, 450)}>
       <Textarea
         placeholder="Ask a legal question..."
         value={chatInput}
@@ -166,16 +165,16 @@ function ChatInput() {
       )}
       {/* Validation message */}
       {validationMsg && (
-        <p className="text-xs text-red-500 mb-2">{validationMsg}</p>
+        <p className="text-xs text-red-500 mb-2 animate-pop">{validationMsg}</p>
       )}
       {/* Toolbar */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded border border-border">
+          <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition px-2 py-1 rounded border border-border">
             <Paperclip className="h-3 w-3" />
             <span>Attach file (PDF)</span>
           </button>
-          <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded border border-border">
+          <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition px-2 py-1 rounded border border-border">
             <span>All Laws</span>
             <ChevronDown className="h-3 w-3" />
           </button>
@@ -183,7 +182,7 @@ function ChatInput() {
         <button
           onClick={handleSubmit}
           disabled={overLimit}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-800 text-white text-sm font-medium shadow-sm hover:bg-slate-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-800 text-white text-sm font-medium shadow-sm hover:bg-slate-700 transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <Send className="h-3.5 w-3.5" />
           Ask AI
@@ -192,21 +191,22 @@ function ChatInput() {
       {/* Suggestion chips */}
       <p className="text-sm font-medium text-foreground mt-3 mb-2">Try asking:</p>
       <div className="flex flex-wrap gap-2">
-        {chips.map((chip) => (
+        {chips.map((chip, index) => (
           <button
             key={chip}
+            style={stagger(index)}
             onClick={() => dispatch(setChatInput(chip))}
-            className="text-xs px-2.5 py-1 rounded-full border border-border text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors"
+            className="text-xs px-2.5 py-1 rounded-full border border-border text-muted-foreground hover:text-foreground hover:border-primary/50 hover:bg-primary/5 animate-rise transition active:scale-95"
           >
             {chip}
           </button>
         ))}
         <button
           onClick={() => setChipSet((prev) => (prev === 0 ? 1 : 0))}
-          className="text-xs px-2 py-1 rounded-full border border-border text-muted-foreground hover:text-foreground transition-colors"
+          className="text-xs px-2 py-1 rounded-full border border-border text-muted-foreground hover:text-foreground transition active:scale-90"
           aria-label="Refresh suggestions"
         >
-          <RefreshCw className="h-3 w-3" />
+          <RefreshCw className="h-3 w-3 transition duration-500" style={{ rotate: `${chipSet * 180}deg` }} />
         </button>
       </div>
     </div>
@@ -219,17 +219,18 @@ function FeatureCards() {
   const navigate = useNavigate()
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pb-4">
-      {FEATURE_CARDS.map((card) => (
+      {FEATURE_CARDS.map((card, index) => (
         <div
           key={card.title}
           onClick={() => navigate(card.route)}
-          className="cursor-pointer rounded-xl border border-border bg-card p-5 shadow-sm transition hover:border-primary hover:bg-muted/30 motion-safe:hover:scale-[1.02]"
+          className="group cursor-pointer rounded-xl border border-border bg-card p-5 shadow-sm animate-rise transition hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/10 active:translate-y-0 active:scale-[0.98]"
+          style={stagger(index, 550)}
         >
           <div className="flex items-start gap-3">
-            <div className={cn('rounded-xl p-2.5', card.iconClass)}><card.icon className="h-6 w-6" /></div>
+            <div className={cn('rounded-xl p-2.5 transition group-hover:scale-110', card.iconClass)}><card.icon className="h-6 w-6" /></div>
             <div className="min-w-0 flex-1"><p className="text-base font-semibold text-foreground mb-2">{card.title}</p>
             <p className="text-xs leading-5 text-muted-foreground">{card.description}</p></div>
-            <ArrowRight className="mt-3 h-5 w-5 text-slate-700 shrink-0" />
+            <ArrowRight className="mt-3 h-5 w-5 text-muted-foreground shrink-0 transition group-hover:translate-x-1 group-hover:text-primary" />
           </div>
         </div>
       ))}
@@ -241,29 +242,11 @@ function FeatureCards() {
 
 export default function HomePage() {
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
-      {/* Left sidebar */}
-      <Sidebar />
-
-      {/* Workspace: one shared header above the content and right sidebar */}
-      <div className="flex-1 flex min-w-0 min-h-0 flex-col">
-        {/* Sticky header spans the main workspace and right sidebar. */}
-        <div className="sticky top-0 z-10">
-          <Header />
-        </div>
-        <div className="flex min-h-0 flex-1">
-          {/* Scrollable main panel */}
-          <main className="scrollbar-hidden min-h-0 flex-1 overflow-y-auto bg-background p-6 xl:p-7">
-            <HeroSection />
-            <QuickActionGrid />
-            <ChatInput />
-            <FeatureCards />
-          </main>
-
-          {/* Right panel */}
-          <RightPanel />
-        </div>
-      </div>
-    </div>
+    <main className="scrollbar-hidden min-h-0 flex-1 overflow-y-auto p-6 xl:p-7">
+      <HeroSection />
+      <QuickActionGrid />
+      <ChatInput />
+      <FeatureCards />
+    </main>
   )
 }
