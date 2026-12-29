@@ -6,11 +6,13 @@ from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from fastapi import FastAPI, APIRouter, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from app.features.routes.laws import router as laws_router
 from app.features.routes.rag import router as rag_router, warm_up
 
 # -------------------------------------------------
@@ -87,6 +89,9 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-XSS-Protection"] = "1; mode=block"
     return response
 
+
+# The list of laws is 240 KB of text. Streamed answers are left alone.
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 if not DEBUG:
     app.add_middleware(HTTPSRedirectMiddleware)
@@ -176,5 +181,6 @@ def health_check():
 
 app.include_router(api_router, prefix="/api/v1")
 app.include_router(rag_router, prefix="/api/v1")
+app.include_router(laws_router, prefix="/api/v1")
 
 

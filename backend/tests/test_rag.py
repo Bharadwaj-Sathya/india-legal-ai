@@ -99,6 +99,8 @@ def test_numbers_are_not_headings(line):
     ("3. Subs. by s. 33, ibid., for s. 68.", True),
     ("2. S. 60A and 60B ins. by s. 23, ibid.", True),
     ("3. The word “Hindu” omitted by s. 3, ibid.", True),
+    ("9. Cf. the Code of Civil Procedure, 1908, s. 2.", True),
+    ("1. See now the Indian Succession Act, 1925.", True),
     ("2. Repeal of Acts.", False),
     ("5. The State shall protect every citizen.", False),
 ])

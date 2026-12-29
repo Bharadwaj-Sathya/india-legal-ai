@@ -140,10 +140,10 @@ export default function ChatPage() {
             ) : (
               <div className="text-center">
                 <Scale className="mx-auto h-12 w-12 animate-pop text-amber-600 dark:text-amber-200" strokeWidth={1.25} />
-                <h1 className="mt-5 animate-rise font-serif text-4xl tracking-tight" style={stagger(1)}>
+                <h1 className="mt-5 animate-rise font-serif text-3xl tracking-tight" style={stagger(1)}>
                   What would you like to know?
                 </h1>
-                <p className="mt-3 animate-rise text-base text-muted-foreground" style={stagger(2)}>
+                <p className="mt-3 animate-rise text-[15px] text-muted-foreground" style={stagger(2)}>
                   Ask in your own words. Every answer shows the law it comes from.
                 </p>
               </div>
@@ -231,7 +231,7 @@ function Composer({ busy, onSend, onStop, onStartOver }: ComposerProps) {
         }}
         placeholder="Ask a legal question..."
         className={cn(
-          'field-sizing-content max-h-48 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2 text-base leading-6 outline-none placeholder:text-muted-foreground',
+          'field-sizing-content max-h-48 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2 text-[15px] leading-6 outline-none placeholder:text-muted-foreground',
           !onStartOver && 'pl-4',
         )}
       />
@@ -264,7 +264,7 @@ interface TurnViewProps {
 function TurnView({ turn, busy, canRegenerate, reading, onRegenerate, onOpenSource }: TurnViewProps) {
   return (
     <article className="border-border not-first:mt-12 not-first:border-t not-first:pt-10">
-      <h2 className="animate-rise font-serif text-[28px] leading-9 tracking-tight wrap-break-word">{turn.question}</h2>
+      <h2 className="animate-rise font-serif text-2xl leading-8 tracking-tight wrap-break-word">{turn.question}</h2>
 
       {turn.sources.length > 0 && (
         <div className="mt-6 grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -337,7 +337,7 @@ function Answer({ turn, writing, onOpenSource }: { turn: Turn; writing: boolean;
 
   return (
     // As tall as the loading lines it replaces, so nothing jumps
-    <div className={cn('mt-6 min-h-20 text-base leading-7', (writing || text.length < answer.length) && 'caret')}>
+    <div className={cn('mt-6 min-h-20 text-[15px] leading-7', (writing || text.length < answer.length) && 'caret')}>
       <ReactMarkdown components={components}>{text}</ReactMarkdown>
     </div>
   )
@@ -417,8 +417,8 @@ function Reader({ source, open, onClose }: { source: Source | null; open: boolea
           <div className="flex items-start gap-3 px-7 pt-7">
             <div className="min-w-0 flex-1">
               <p className="text-sm text-muted-foreground">{source.act}</p>
-              <h2 className="mt-1 font-serif text-2xl text-primary">{citation(source)}</h2>
-              {source.title && <p className="mt-1 text-base font-medium">{source.title}</p>}
+              <h2 className="mt-1 font-serif text-xl text-primary">{citation(source)}</h2>
+              {source.title && <p className="mt-1 text-[15px] font-medium">{source.title}</p>}
             </div>
             <button
               onClick={onClose}

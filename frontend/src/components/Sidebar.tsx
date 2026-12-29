@@ -22,13 +22,13 @@ const NAV_ITEMS: NavItemData[] = [
 ]
 
 const LEGAL_RESOURCES: LegalResourceData[] = [
-  { label: 'Constitution of India', href: '/laws/constitution' },
-  { label: 'BNS 2023', href: '/laws/bns-2023' },
-  { label: 'BNSS 2023', href: '/laws/bnss-2023' },
-  { label: 'BSA 2023', href: '/laws/bsa-2023' },
-  { label: 'IPC 1860 (Historical)', href: '/laws/ipc-1860' },
-  { label: 'CrPC 1973 (Historical)', href: '/laws/crpc-1973' },
-  { label: 'Indian Evidence Act 1872', href: '/laws/evidence-1872' },
+  { label: 'Constitution of India', href: '/laws/constitution_of_india' },
+  { label: 'BNS 2023', href: '/laws/bns_2023' },
+  { label: 'BNSS 2023', href: '/laws/bnss_2023' },
+  { label: 'BSA 2023', href: '/laws/bsa_2023' },
+  { label: 'IPC 1860 (Historical)', href: '/laws/ipc_1860' },
+  { label: 'CrPC 1973 (Historical)', href: '/laws/crpc_1973' },
+  { label: 'Indian Evidence Act 1872', href: '/laws/evidence_act_1872' },
 ]
 
 function SidebarBrand() {
@@ -36,7 +36,7 @@ function SidebarBrand() {
     <div className="px-5 py-6">
       <div className="flex items-center gap-3 mb-1">
         <Scale className="h-11 w-11 text-amber-100" strokeWidth={1.5} />
-        <span className="font-bold text-xl text-white">Indian Legal AI</span>
+        <span className="font-bold text-lg text-white">Indian Legal AI</span>
       </div>
       <p className="text-sm text-slate-300 pl-14">Law Made Simple</p>
     </div>
@@ -49,7 +49,7 @@ function NavItemComponent({ item, isActive }: { item: NavItemData; isActive: boo
     <Link
       to={item.href}
       className={cn(
-        'group relative flex h-12 items-center gap-3 rounded-lg px-3 text-base transition active:scale-[0.98]',
+        'group relative flex h-12 items-center gap-3 rounded-lg px-3 text-[15px] transition active:scale-[0.98]',
         isActive ? 'font-medium text-white' : 'text-slate-200 hover:bg-white/5 hover:text-white'
       )}
     >
@@ -59,9 +59,13 @@ function NavItemComponent({ item, isActive }: { item: NavItemData; isActive: boo
   )
 }
 
+// A law's own page belongs to Browse Laws
+const isActive = (item: NavItemData, pathname: string) =>
+  item.href === pathname || (item.href === '/browse-laws' && pathname.startsWith('/laws/'))
+
 function SidebarNav() {
   const { pathname } = useLocation()
-  const active = NAV_ITEMS.findIndex((item) => item.href === pathname)
+  const active = NAV_ITEMS.findIndex((item) => isActive(item, pathname))
 
   return (
     <nav className="relative space-y-0.5 px-2 py-3">
@@ -77,7 +81,7 @@ function SidebarNav() {
         <NavItemComponent
           key={item.href}
           item={item}
-          isActive={pathname === item.href}
+          isActive={isActive(item, pathname)}
         />
       ))}
     </nav>
@@ -85,6 +89,8 @@ function SidebarNav() {
 }
 
 function LegalResourcesSection() {
+  const { pathname } = useLocation()
+
   return (
     <div className="px-5 py-5 border-t border-slate-700/80">
       <p className="text-xs font-medium tracking-wide text-slate-400 mb-4 uppercase">
@@ -95,9 +101,10 @@ function LegalResourcesSection() {
           <li key={r.href}>
             <Link
               to={r.href}
-              className="flex items-center gap-3 text-sm text-slate-100 hover:translate-x-1 hover:text-white transition truncate"
+              aria-current={pathname === r.href ? 'page' : undefined}
+              className="group flex items-center gap-3 text-sm text-slate-100 hover:translate-x-1 hover:text-white transition truncate aria-[current=page]:font-medium aria-[current=page]:text-amber-200"
             >
-              <FileText className="h-4 w-4 shrink-0 text-slate-300" />
+              <FileText className="h-4 w-4 shrink-0 text-slate-300 transition group-aria-[current=page]:text-amber-200" />
               {r.label}
             </Link>
           </li>
@@ -118,8 +125,8 @@ function LegalResourcesSection() {
 function SidebarBottomCard() {
   return (
     <div className="mx-5 mb-6 p-5 rounded-xl bg-slate-800/60 border border-slate-600/80 mt-auto">
-      <p className="text-base font-medium text-white mb-4">Building a more<br />informed India</p>
-      <p className="text-xs text-slate-100">🇮🇳 &nbsp; Accurate. Reliable. Accessible.</p>
+      <p className="text-sm font-medium text-white mb-4">Building a more<br />informed India</p>
+      <p className="whitespace-nowrap tracking-tight text-xs text-slate-100">🇮🇳 &nbsp; Accurate. Reliable. Accessible.</p>
     </div>
   )
 }

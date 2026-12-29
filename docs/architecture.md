@@ -21,7 +21,7 @@ India Code ──► sync ──► index ──► laws.db and vector_db/laws
 |---|---|
 | `frontend/src/pages` | Home and chat pages |
 | `frontend/src/lib/ask.ts` | Sends a question and reads the streamed answer |
-| `backend/app/features/laws` | Downloads the laws and builds the search index |
+| `backend/app/features/laws` | Downloads the laws, builds the search index and reads laws page by page |
 | `backend/app/features/rag` | Understands the question, searches, writes the answer |
 | `backend/app/features/routes/rag.py` | The API |
 | `backend/app/notebooks/RAG.ipynb` | The whole process, step by step, with real output |
@@ -33,6 +33,10 @@ India Code ──► sync ──► index ──► laws.db and vector_db/laws
 | `POST /api/v1/rag/query/stream` | Answer as a stream of events |
 | `POST /api/v1/rag/query` | Same answer in one JSON response |
 | `GET /api/v1/rag/health` | Whether the laws and the index are present |
+| `GET /api/v1/laws` | Every law |
+| `GET /api/v1/laws/{act}` | One law and its list of sections |
+| `GET /api/v1/laws/{act}/section?number=318` | The full text of a section, and its old or new version |
+| `GET /api/v1/laws/comparisons` | Old sections with their replacements in the 2023 laws |
 
 Body: `{"query": "What is Section 420?", "k": 4, "act": null}`. `k` is the number of sections to use (1 to 8). `act` limits the search to one Act, for example `bns_2023`.
 
@@ -44,4 +48,4 @@ Copy `backend/.env.example` to `backend/.env`. `DEBUG=True` is needed on your ow
 
 ## Not built yet
 
-Accounts and sign-in, saved answers, history, and the Browse Laws and Compare Laws pages.
+Accounts and sign-in, saved answers and history. Compare Laws covers the 79 most used old sections, not all of them.

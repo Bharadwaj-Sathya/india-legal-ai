@@ -32,11 +32,14 @@ SECTION_HEADING_PATTERN = re.compile(
 #
 # 3. Subs. by s. 33, ibid., for s. 68.
 # 2. The word "Hindu" omitted by s. 3, ibid.
+# 3. Cf. definition of "writing" in the General Clauses Act, 1897.
 #
 FOOTNOTE_PATTERN = re.compile(
     r"""^[ \t]*\d+[.)][ \t]*
         (?:
             (?:subs|ins|added|omitted|rep)\b\.?\s+(?:by|ibid)\b
+            |
+            (?:cf\.|see\s+(?:now|also|the)\b|as\s+to\s+practice\b)
             |
             (?:s|ss|cl|sub-s|sections?|clauses?)\b\.?\s*[\dA-Z(].{0,60}?
                 \b(?:ins|subs|omitted|rep|added)\b

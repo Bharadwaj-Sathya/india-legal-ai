@@ -86,7 +86,7 @@ export default function RightPanel() {
       {/* Recent Queries */}
       <div className="rounded-xl bg-card border border-border p-4 shadow-sm">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-base font-semibold text-foreground">Recent Queries</span>
+          <span className="text-[15px] font-semibold text-foreground">Recent Queries</span>
           <button className="text-xs text-primary hover:text-primary/80 transition-colors">
             See all
           </button>

@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+import { API_URL, provision } from './api'
 
 export interface Source {
   content: string
@@ -17,7 +17,7 @@ interface Handlers {
 
 /** Asks the backend and reports the answer as it is written. */
 export async function ask(query: string, { signal, onSources, onToken }: Handlers) {
-  const response = await fetch(`${API_BASE_URL}/api/v1/rag/query/stream`, {
+  const response = await fetch(`${API_URL}/rag/query/stream`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
     body: JSON.stringify({ query, k: 4 }),
@@ -65,10 +65,7 @@ export function mergeParts(parts: Source[]): Source[] {
 }
 
 /** "Article 21", "Section 103" or "Seventh Schedule". */
-export function citation({ act, section }: Source) {
-  if (!/^\d/.test(section)) return section
-  return `${act.includes('Constitution of India') ? 'Article' : 'Section'} ${section}`
-}
+export const citation = ({ act, section }: Source) => provision(act, section)
 
 /** The source that text such as "Section 318 (4), The Bharatiya..." refers to. */
 export function findSource(text: string, sources: Source[]) {

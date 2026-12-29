@@ -14,8 +14,8 @@ export default function Layout() {
         <Header />
         <div className="flex min-h-0 flex-1">
           <Outlet />
-          {/* The chat page uses this space to show the law itself */}
-          {pathname !== '/chat' && <RightPanel />}
+          {/* The other pages use this space themselves */}
+          {pathname === '/' && <RightPanel />}
         </div>
       </div>
     </div>
