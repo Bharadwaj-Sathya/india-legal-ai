@@ -19,11 +19,11 @@ India Code ──► sync ──► index ──► laws.db and vector_db/laws
 
 | Folder | What it does |
 |---|---|
-| `frontend/src/pages` | Home and chat pages |
+| `frontend/src/pages` | Home, chat, browse, law and compare pages |
 | `frontend/src/lib/ask.ts` | Sends a question and reads the streamed answer |
 | `backend/app/features/laws` | Downloads the laws, builds the search index and reads laws page by page |
 | `backend/app/features/rag` | Understands the question, searches, writes the answer |
-| `backend/app/features/routes/rag.py` | The API |
+| `backend/app/features/routes` | The API |
 | `backend/app/notebooks/RAG.ipynb` | The whole process, step by step, with real output |
 
 ## API

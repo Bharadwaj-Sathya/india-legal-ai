@@ -1,18 +1,12 @@
-# 🇮🇳 India Legal AI
+# 🇮🇳 Indian Legal AI
 
-### AI-Powered Indian Legal Knowledge Assistant
+**Ask about Indian law in plain words, and get an answer with the sections it comes from.**
 
-> **Understand Indian Law. Backed by Evidence.**
+It covers 831 central laws from [India Code](https://indiacode.gov.in), the Government of India's database of laws. Everything runs on your own computer, so your questions never leave it.
 
-India Legal AI is an evidence-grounded **LLM + Hybrid RAG platform** designed to help users understand the Constitution of India, Indian laws, legal sections, and historical-to-current legal provisions.
+> ⚠️ This project is for learning and information. It is not legal advice. The AI can make mistakes, so check important matters with the official text or a lawyer.
 
-The system retrieves relevant provisions from authoritative legal documents, combines semantic and keyword search, reranks the retrieved evidence, and generates concise answers with **source citations**.
-
-> ⚠️ **Disclaimer:** India Legal AI is an informational and research tool. It does not provide legal advice or replace a qualified legal professional.
-
----
-
-## 📸 Screenshots
+## Screenshots
 
 **Home**
 
@@ -30,814 +24,123 @@ The system retrieves relevant provisions from authoritative legal documents, com
 
 ![IPC Section 302 beside BNS Section 103](docs/screenshots/compare.webp)
 
----
+## What it does
 
-## 🎯 Problem
+- **Chat:** explains the law simply and shows every section it used, so you can check the answer.
+- **Browse Laws:** read any of the 831 laws section by section, with a link to India Code or the page of the official PDF.
+- **Compare Laws:** see the old criminal laws beside the ones that replaced them on 1 July 2024 (IPC → BNS, CrPC → BNSS, Evidence Act → BSA).
+- **Stays up to date:** one command downloads only what changed on India Code.
 
-Indian legal information is extensive, fragmented, and often difficult to understand.
-
-Users may encounter questions such as:
-
-- What is Section 420?
-- What is the current equivalent of IPC Section 420?
-- What does Article 21 of the Constitution mean?
-- What replaced the Indian Penal Code?
-- What is the difference between IPC and BNS?
-- Which section deals with a particular offence?
-- What does a legal provision mean in simple language?
-
-Traditional search engines can return large numbers of documents without providing context or connecting related provisions.
-
-India Legal AI aims to provide a **structured, searchable, and evidence-grounded interface for Indian legal information**.
-
----
-
-# 🚀 Key Features
-
-### ⚖️ Legal Section Discovery
-
-Search for laws using:
-
-- Act name
-- Section number
-- Chapter
-- Keywords
-- Legal concepts
-
-Example:
+## How it works
 
 ```text
-"What is IPC Section 420?"
+Your question
+   │
+   ▼
+Find the law ──► a section is named?  look it up directly
+   │             otherwise            search by meaning and by keyword
+   ▼
+Write the answer, using only the sections found (gemma4, through Ollama)
+   │
+   ▼
+Answer with its sources
 ```
 
----
+| Part | Built with |
+|---|---|
+| Frontend | React, TypeScript, Vite, Tailwind CSS |
+| Backend | Python, FastAPI, LangChain |
+| Laws and keyword search | SQLite |
+| Search by meaning | Chroma, all-MiniLM-L6-v2 |
+| Answers | Ollama, gemma4:12b |
 
-### 🔄 Historical → Current Law Mapping
+## Run it
 
-Connect historical legislation with current legislation.
+You need Python 3 (tested with 3.14), Node.js with [pnpm](https://pnpm.io), and [Ollama](https://ollama.com). The AI model is an 8 GB download. A graphics card is strongly recommended: with 6 GB of graphics memory, a full answer takes about 20 seconds.
 
-Example:
-
-```text
-IPC Section 420
-        ↓
-Indian Penal Code, 1860
-        ↓
-Repealed
-        ↓
-BNS Section 318(4)
-```
-
-This allows users to understand how provisions changed after the introduction of the new criminal laws.
-
----
-
-### 🔎 Hybrid Search
-
-India Legal AI combines:
-
-```text
-Semantic Search
-       +
-Keyword Search
-       ↓
-Hybrid Retrieval
-       ↓
-Reranking
-```
-
-This improves retrieval for both natural-language questions and exact legal references.
-
----
-
-### 🔄 Keeping the Laws Up to Date
-
-All central Acts in force are copied from [India Code](https://indiacode.gov.in),
-the Government of India's database of laws. From `backend/`:
+**1. Get the code and the AI model**
 
 ```bash
-.venv/bin/python -m app.features.laws.sync    # download what changed
-.venv/bin/python -m app.features.laws.index   # update the search index
-```
-
-Then restart the backend. The first sync downloads everything and takes about
-15 minutes; later ones take seconds. Run it with `--full` once a month, because
-only a full sync notices Acts that were removed (repealed).
-
-Not covered: state laws, rules and notifications, and court judgments.
-
----
-
-### 📑 Section-Level Retrieval
-
-Legal documents are not treated as generic text.
-
-The ingestion pipeline extracts:
-
-```text
-Act
- └── Chapter
-      └── Section
-           └── Subsection
-                └── Clause
-```
-
-This allows the system to retrieve precise legal provisions.
-
----
-
-### 🔗 Evidence & Citations
-
-Answers are grounded in retrieved legal documents.
-
-Example:
-
-```text
-Answer
-
-Section 420 of the Indian Penal Code dealt with
-cheating and dishonestly inducing delivery of property.
-
-Source:
-Indian Penal Code, 1860
-Section 420
-Page: 123
-```
-
----
-
-### 🛡️ Hallucination Detection
-
-The system verifies generated answers against retrieved evidence.
-
-The objective is:
-
-```text
-No Evidence
-     ↓
-Don't Generate
-```
-
-rather than allowing the LLM to confidently invent legal information.
-
----
-
-### ⚡ Low-Latency Architecture
-
-The system is designed with a target of:
-
-```text
-P50 Time-to-First-Token   < 500 ms
-P95 Time-to-First-Token   < 1 sec
-P95 Retrieval             < 250 ms
-Cached Queries            < 100 ms
-```
-
-Performance is measured rather than assumed.
-
----
-
-# 🧠 System Architecture
-
-```text
-                         User
-                           │
-                           ▼
-                    ┌─────────────┐
-                    │   Next.js   │
-                    │   Frontend  │
-                    └──────┬──────┘
-                           │
-                           ▼
-                    ┌─────────────┐
-                    │   FastAPI   │
-                    │   Backend   │
-                    └──────┬──────┘
-                           │
-                           ▼
-                   ┌────────────────┐
-                   │  Query Router  │
-                   └───────┬────────┘
-                           │
-              ┌────────────┼────────────┐
-              │            │            │
-              ▼            ▼            ▼
-         Exact Lookup   Hybrid RAG   Complex Query
-              │            │            │
-              ▼            ▼            ▼
-         PostgreSQL    pgvector      Retrieval
-                           │             │
-                           ▼             ▼
-                          BM25       Reranker
-                           │             │
-                           └──────┬──────┘
-                                  │
-                                  ▼
-                              Context
-                                  │
-                                  ▼
-                               LLM
-                                  │
-                                  ▼
-                         Evidence Verification
-                                  │
-                                  ▼
-                         Streaming Response
-```
-
----
-
-# 📚 Data Pipeline
-
-Official legal documents are processed offline before they become available to the application.
-
-```text
-Official Legal PDFs
-        │
-        ▼
-   PDF Extraction
-        │
-        ▼
- Legal Structure Parser
-        │
-        ▼
-Act / Chapter / Section
-        │
-        ▼
- Legal-Aware Chunking
-        │
-        ▼
-   Metadata Creation
-        │
-        ▼
-    Embeddings
-        │
-        ▼
- PostgreSQL + pgvector
-```
-
----
-
-# 📂 Data Sources
-
-Initial knowledge base:
-
-```text
-Constitution of India
-Bharatiya Nyaya Sanhita, 2023
-Bharatiya Nagarik Suraksha Sanhita, 2023
-Bharatiya Sakshya Adhiniyam, 2023
-
-Indian Penal Code, 1860
-Code of Criminal Procedure, 1973
-Indian Evidence Act, 1872
-
-Information Technology Act, 2000
-Consumer Protection Act, 2019
-Right to Information Act, 2005
-Indian Contract Act, 1872
-Motor Vehicles Act, 1988
-```
-
-Primary sources will be authoritative government legal repositories such as **India Code** and relevant government ministries.
-
----
-
-# 🏗️ Project Structure
-
-```text
-india-legal-ai/
-│
-├── backend/
-│   ├── app/
-│   │   ├── api/
-│   │   ├── core/
-│   │   ├── models/
-│   │   ├── schemas/
-│   │   ├── services/
-│   │   ├── rag/
-│   │   ├── llm/
-│   │   ├── database/
-│   │   ├── cache/
-│   │   └── utils/
-│   │
-│   ├── tests/
-│   └── requirements.txt
-│
-├── ingestion/
-│   ├── sources/
-│   ├── pdf/
-│   ├── parser/
-│   ├── chunking/
-│   ├── embeddings/
-│   ├── loaders/
-│   ├── mappings/
-│   └── pipeline.py
-│
-├── data/
-│   ├── raw/
-│   ├── processed/
-│   └── evaluation/
-│
-├── prompts/
-│
-├── frontend/
-│   ├── app/
-│   ├── components/
-│   ├── lib/
-│   └── public/
-│
-├── evaluation/
-│   ├── retrieval/
-│   ├── generation/
-│   └── benchmark.py
-│
-├── scripts/
-│
-├── monitoring/
-│
-├── docs/
-│
-├── docker-compose.yml
-├── Makefile
-├── .env.example
-└── README.md
-```
-
----
-
-# 🛠️ Technology Stack
-
-## Backend
-
-- Python 3.12
-- FastAPI
-- Pydantic
-- SQLAlchemy
-- Pytest
-
-## LLM / AI
-
-- Open-source LLMs
-- Ollama
-- vLLM
-- BGE Embeddings
-- BGE Reranker
-- LangChain
-
-## Retrieval
-
-- PostgreSQL
-- pgvector
-- BM25
-- Hybrid Retrieval
-- Reranking
-
-## Document Processing
-
-- PyMuPDF
-- pdfplumber
-- Tesseract OCR
-
-## Frontend
-
-- Next.js
-- React
-- TypeScript
-- Tailwind CSS
-
-## Infrastructure
-
-- PostgreSQL
-- Redis
-- Docker
-- Docker Compose
-- GitHub Actions
-
-## Observability
-
-- Langfuse
-- Custom latency metrics
-- Retrieval evaluation
-
----
-
-# 🔥 Example Queries
-
-### Section Lookup
-
-```text
-What is IPC Section 420?
-```
-
-### Current Law Mapping
-
-```text
-What is the current equivalent of IPC 420?
-```
-
-### Constitution
-
-```text
-Explain Article 21 in simple language.
-```
-
-### Comparison
-
-```text
-What is the difference between IPC and BNS?
-```
-
-### Legal Concept
-
-```text
-What law deals with cheating in India?
-```
-
-### Evidence-Based Question
-
-```text
-Show me the relevant legal provisions and explain them.
-```
-
----
-
-# 🔬 RAG Pipeline
-
-The core question-answering pipeline:
-
-```text
-User Query
-     │
-     ▼
-Query Classification
-     │
-     ├── Exact Section Lookup
-     │
-     ├── Semantic Search
-     │
-     └── Complex Legal Query
-             │
-             ▼
-       Hybrid Retrieval
-             │
-       ┌─────┴─────┐
-       ▼           ▼
-    pgvector      BM25
-       │           │
-       └─────┬─────┘
-             ▼
-          Reranker
-             │
-             ▼
-       Top Relevant Evidence
-             │
-             ▼
-       Context Construction
-             │
-             ▼
-            LLM
-             │
-             ▼
-     Evidence Verification
-             │
-             ▼
-       Cited Response
-```
-
----
-
-# 🧩 Query Routing
-
-Not every query needs the full RAG pipeline.
-
-### Simple lookup
-
-```text
-"What is Section 420?"
-
-        ↓
-
-Query Router
-
-        ↓
-
-PostgreSQL
-
-        ↓
-
-Section 420
-
-        ↓
-
-Fast Response
-```
-
-### Complex question
-
-```text
-"Compare IPC 420 with the current BNS provision."
-
-        ↓
-
-Hybrid Retrieval
-
-        ↓
-
-Reranking
-
-        ↓
-
-LLM
-
-        ↓
-
-Evidence-backed answer
-```
-
-This reduces unnecessary LLM and retrieval latency.
-
----
-
-# ⚡ Performance Engineering
-
-India Legal AI is designed around low-latency retrieval and generation.
-
-Key strategies:
-
-- Query routing
-- Exact section indexes
-- PostgreSQL indexing
-- pgvector indexing
-- Hybrid retrieval
-- Limited reranking candidates
-- Redis caching
-- Async FastAPI
-- Streaming responses
-- Local model serving
-- vLLM for production inference
-- Precomputed embeddings
-- Offline document processing
-
-Target:
-
-```text
-                    Target
-
-Exact Section       < 100 ms
-Cached Query        < 100 ms
-Retrieval           < 250 ms
-P50 TTFT            < 500 ms
-P95 TTFT            < 1 sec
-```
-
----
-
-# 🧪 Evaluation
-
-The system will maintain a dedicated evaluation dataset.
-
-Example:
-
-```json
-{
-  "question": "What is IPC Section 420?",
-  "expected_section": "IPC 420",
-  "expected_act": "Indian Penal Code, 1860"
-}
-```
-
-Evaluation metrics include:
-
-### Retrieval
-
-- Recall@K
-- Precision@K
-- MRR
-- Hit Rate
-
-### Generation
-
-- Answer correctness
-- Faithfulness
-- Citation accuracy
-- Hallucination rate
-
-### Performance
-
-- P50 latency
-- P95 latency
-- Time to First Token
-- Retrieval latency
-- LLM latency
-
----
-
-# 🗺️ Development Roadmap
-
-## Phase 1 — Data Ingestion
-
-- [ ] Collect official PDFs
-- [ ] PDF extraction
-- [ ] Section detection
-- [ ] Chapter detection
-- [ ] Metadata extraction
-- [ ] Structured JSON generation
-
-## Phase 2 — Database
-
-- [ ] PostgreSQL setup
-- [ ] Legal document schema
-- [ ] Section indexing
-- [ ] pgvector
-- [ ] IPC → BNS mappings
-
-## Phase 3 — RAG
-
-- [ ] Embedding generation
-- [ ] Vector search
-- [ ] BM25 search
-- [ ] Hybrid retrieval
-- [ ] Reranking
-- [ ] Context builder
-
-## Phase 4 — LLM
-
-- [ ] LLM interface
-- [ ] Prompt management
-- [ ] Grounded generation
-- [ ] Citation generation
-- [ ] Hallucination detection
-- [ ] Streaming
-
-## Phase 5 — API
-
-- [ ] FastAPI
-- [ ] Query endpoint
-- [ ] Section endpoint
-- [ ] Search endpoint
-- [ ] Document endpoint
-
-## Phase 6 — Frontend
-
-- [ ] Chat interface
-- [ ] Law search
-- [ ] Section viewer
-- [ ] Citations
-- [ ] Law comparison
-- [ ] Search history
-
-## Phase 7 — Evaluation
-
-- [ ] Retrieval benchmark
-- [ ] Generation benchmark
-- [ ] Latency benchmark
-- [ ] Hallucination benchmark
-
-## Phase 8 — Deployment
-
-- [ ] Docker
-- [ ] Docker Compose
-- [ ] CI/CD
-- [ ] Monitoring
-- [ ] Production deployment
-
----
-
-# 🚀 Getting Started
-
-### Clone the repository
-
-```bash
-git clone https://github.com/<your-username>/india-legal-ai.git
-
+git clone https://github.com/Bharadwaj-Sathya/india-legal-ai.git
 cd india-legal-ai
+ollama pull gemma4:12b
 ```
 
-### Create Python environment
-
-```bash
-python -m venv .venv
-```
-
-Activate:
-
-```bash
-source .venv/bin/activate
-```
-
-Windows:
-
-```bash
-.venv\Scripts\activate
-```
-
-### Install dependencies
-
-```bash
-pip install -r backend/requirements.txt
-```
-
-### Configure environment
-
-```bash
-cp backend/.env.example backend/.env
-```
-
-### Start infrastructure
-
-```bash
-docker compose up -d postgres redis
-```
-
-### Run backend
+**2. Set up the backend**
 
 ```bash
 cd backend
-uvicorn app.main:app --reload
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env
 ```
 
----
+**3. Download the laws and build the search index** (the download takes about 15 minutes the first time)
 
-# 🔐 Environment Variables
-
-Example:
-
-```env
-APP_ENV=development
-
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/india_legal_ai
-
-REDIS_URL=redis://localhost:6379
-
-LLM_PROVIDER=ollama
-
-LLM_MODEL=<model-name>
-
-EMBEDDING_MODEL=<embedding-model>
-
-VECTOR_DIMENSION=<dimension>
+```bash
+python -m app.features.laws.sync
+python -m app.features.laws.index
 ```
 
-Never commit `.env` files or API keys to GitHub.
+**4. Start the backend**
 
----
+```bash
+uvicorn app.main:app --port 8000
+```
 
-# 🤝 Engineering Principles
+**5. Start the frontend**, in a second terminal
 
-India Legal AI follows:
+```bash
+cd frontend
+pnpm install
+pnpm dev
+```
 
-- SOLID principles
-- Object-Oriented Design
-- Separation of concerns
-- Dependency injection
-- Repository pattern
-- Service layer architecture
-- Configuration management
-- Automated testing
-- Observability
-- Reproducible ingestion
-- Evidence-grounded generation
+Open http://localhost:5173.
 
----
+### Update the laws
 
-# 📈 Future Enhancements
+Run the two commands from step 3 again, then restart the backend. This takes seconds when little has changed. Once a month use `python -m app.features.laws.sync --full`, because only a full sync notices laws that were removed.
 
-Planned improvements:
+### Run the tests
 
-- Multilingual Indian language support
-- Voice-based legal search
-- Legal knowledge graph
-- Court judgment retrieval
-- Case-law search
-- Amendment tracking
-- Automatic legal-document updates
-- Advanced citation verification
-- Personalized learning mode
-- Legal timeline visualization
+```bash
+# in backend/, with the virtual environment active
+pip install -r requirements-dev.txt
+python -m pytest
 
----
+# in frontend/
+pnpm exec vitest run
+pnpm lint
+```
 
-# ⚠️ Disclaimer
+## Folders
 
-India Legal AI is an **educational and informational technology project**.
+```text
+backend/app/features/laws     download, index and read the laws
+backend/app/features/rag      understand the question, search, write the answer
+backend/app/features/routes   the API
+backend/app/notebooks         the whole process, step by step
+backend/tests                 tests
+frontend/src/pages            home, chat, browse, law and compare pages
+docs                          architecture, data and search in more detail
+```
 
-It does not constitute legal advice, legal representation, or a substitute for consultation with a qualified legal professional.
+More detail: [architecture and API](docs/architecture.md), [data](docs/database.md), [how a question is answered](docs/rag.md).
 
-Users should independently verify legal information against current authoritative sources, particularly because laws may be amended, repealed, or replaced.
+## Limits
 
----
+- State laws, rules, notifications and court judgments are not included.
+- Compare Laws covers the 79 most used old sections, not all of them.
+- The Constitution, IPC, CrPC and Evidence Act are read from PDFs, so small spacing mistakes can appear in their text.
 
-# 👨‍💻 Author
+**Not built yet:** accounts, saved answers, history, attaching a file, and the search box in the header. The recent questions on the home page are examples. The Docker files do not work yet.
 
-**Bharadwaj Sathya**
+## Author
 
-AI / ML Engineer
+**Bharadwaj Sathya**, AI / ML Engineer
 
-Built with Python, RAG, LLMs, FastAPI, Next.js and modern AI engineering practices.
+## Licence
 
----
-
-## ⭐ Project Vision
-
-> **Make Indian legal information easier to discover, understand, and verify — without sacrificing the connection to authoritative legal evidence.**
+[MIT](LICENSE)
