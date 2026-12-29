@@ -1,5 +1,6 @@
 import logging
 import os
+import threading
 from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
@@ -10,7 +11,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from app.features.routes.rag import router as rag_router
+from app.features.routes.rag import router as rag_router, warm_up
 
 # -------------------------------------------------
 # Load environment variables
@@ -39,10 +40,9 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logging.info("Starting database engine")
+    # In the background, so the server starts accepting requests at once.
+    threading.Thread(target=warm_up, daemon=True).start()
     yield
-    logger.info("Shutting down database engine")
-    # await engine.dispose()
 
 
 # -------------------------------------------------

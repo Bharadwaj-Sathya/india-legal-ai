@@ -90,6 +90,24 @@ This improves retrieval for both natural-language questions and exact legal refe
 
 ---
 
+### 🔄 Keeping the Laws Up to Date
+
+All central Acts in force are copied from [India Code](https://indiacode.gov.in),
+the Government of India's database of laws. From `backend/`:
+
+```bash
+.venv/bin/python -m app.features.laws.sync    # download what changed
+.venv/bin/python -m app.features.laws.index   # update the search index
+```
+
+Then restart the backend. The first sync downloads everything and takes about
+15 minutes; later ones take seconds. Run it with `--full` once a month, because
+only a full sync notices Acts that were removed (repealed).
+
+Not covered: state laws, rules and notifications, and court judgments.
+
+---
+
 ### 📑 Section-Level Retrieval
 
 Legal documents are not treated as generic text.

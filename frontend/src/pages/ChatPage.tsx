@@ -31,11 +31,9 @@ interface SourceDocument {
   content: string;
   act?: string | null;
   section?: string | null;
-  chapter?: string | null;
-  category?: string | null;
-  source_file?: string | null;
+  title?: string | null;
   page?: number | null;
-  chunk_id?: number | null;
+  url?: string | null;
 }
 
 
@@ -190,7 +188,7 @@ export default function Chat() {
           },
           body: JSON.stringify({
             query,
-            k: 5,
+            k: 4,
             act: null,
           }),
         }
@@ -485,7 +483,7 @@ export default function Chat() {
 
               query: query,
 
-              k: 5,
+              k: 4,
 
               /*
                * null means:
@@ -1373,7 +1371,10 @@ export default function Chat() {
                                         >
                                           <summary className="cursor-pointer px-4 py-3 text-[12px] font-medium text-foreground">
                                             <span>
-                                              Section {source.section || "Unknown"}
+                                              {/^\d/.test(source.section ?? "") &&
+                                                (source.act?.includes("Constitution of India") ? "Article " : "Section ")}
+                                              {source.section || "Unknown"}
+                                              {source.title && `: ${source.title}`}
                                             </span>
 
                                             {source.act && (
@@ -1384,23 +1385,25 @@ export default function Chat() {
                                           </summary>
 
                                           <div className="border-t border-border px-4 py-4">
-                                            {source.chapter && (
-                                              <p className="mb-2 text-[11px] text-muted-foreground">
-                                                Chapter: {source.chapter}
-                                              </p>
-                                            )}
-
                                             <p className="whitespace-pre-wrap text-[12px] leading-6 text-foreground/80">
                                               {source.content}
                                             </p>
 
-                                            {source.source_file && (
-                                              <p className="mt-3 text-[10px] text-muted-foreground">
-                                                Source: {source.source_file}
-                                                {source.page !== null &&
-                                                  source.page !== undefined &&
-                                                  ` · Page ${source.page}`}
-                                              </p>
+                                            {source.url ? (
+                                              <a
+                                                href={source.url}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="mt-3 inline-block text-[11px] text-primary underline"
+                                              >
+                                                View on India Code
+                                              </a>
+                                            ) : (
+                                              source.page != null && (
+                                                <p className="mt-3 text-[11px] text-muted-foreground">
+                                                  Official PDF, page {source.page}
+                                                </p>
+                                              )
                                             )}
                                           </div>
                                         </details>

@@ -1,770 +1,177 @@
 from __future__ import annotations
 
-from pathlib import Path
+import json
+import logging
+import threading
+from collections.abc import Iterator
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
+from langchain_core.documents import Document
 from pydantic import BaseModel, Field
 
-from app.features.rag.ingestion import load_chunks
-
-from app.features.rag.embeddings import (
-    create_vectorstore,
-    load_vectorstore,
-)
-
-from app.features.rag.retriever import retrieve
-
+from app.features.laws import store
+from app.features.laws.index import VECTOR_DIR
+from app.features.rag.embeddings import load_vectorstore
 from app.features.rag.generator import (
     create_llm,
     generate_answer,
     stream_answer,
+    warm_up_llm,
 )
+from app.features.rag.retriever import LegalIndex, retrieve
 
-import json
+logger = logging.getLogger(__name__)
 
-from fastapi.responses import StreamingResponse
-# ============================================================
-# CONFIGURATION
-# ============================================================
-
-BASE_DIR = Path(__file__).resolve().parents[2]
-
-DATA_DIR = BASE_DIR / "data"
-
-VECTOR_DB_DIR = (
-    BASE_DIR
-    / "vector_db"
-    / "legal_chroma_db"
-)
-
-COLLECTION_NAME = "legal_documents"
-
-
-# ============================================================
-# ROUTER
-# ============================================================
-
-router = APIRouter(
-    prefix="/rag",
-    tags=["Legal RAG"],
-)
+router = APIRouter(prefix="/rag", tags=["Legal RAG"])
 
 
 # ============================================================
 # REQUEST / RESPONSE MODELS
 # ============================================================
 
-
 class RAGQuery(BaseModel):
-    query: str = Field(
-        ...,
-        min_length=2,
-        description="Legal question",
-    )
-
-    k: int = Field(
-        default=5,
-        ge=1,
-        le=20,
-        description="Number of documents to retrieve",
-    )
-
-    act: str | None = Field(
-        default=None,
-        description="Optional Act filter, e.g. ipc_1860",
-    )
+    query: str = Field(..., min_length=2, max_length=2000, description="Legal question")
+    k: int = Field(default=4, ge=1, le=8, description="Number of sections to use")
+    act: str | None = Field(default=None, description="Limit to one Act, e.g. bns_2023")
 
 
 class SourceDocument(BaseModel):
     content: str
-
-    act: str | None = None
-
-    section: str | None = None
-
-    chapter: str | None = None
-
-    category: str | None = None
-
-    source_file: str | None = None
-
+    act: str
+    section: str
+    title: str | None = None
     page: int | None = None
-
-    chunk_id: int | None = None
+    url: str | None = None
 
 
 class RAGResponse(BaseModel):
     query: str
-
     answer: str
-
     sources: list[SourceDocument]
 
 
+def to_source(document: Document) -> SourceDocument:
+    metadata = document.metadata
+
+    return SourceDocument(
+        content=document.page_content,
+        act=metadata["act_title"],
+        section=metadata["section"],
+        title=metadata["title"] or None,
+        page=metadata["page"],
+        url=metadata["url"],
+    )
+
+
 # ============================================================
-# GLOBAL STATE
+# SHARED RESOURCES
 # ============================================================
 
-_vectorstore = None
-
+_index: LegalIndex | None = None
 _llm = None
+_lock = threading.Lock()
 
 
-# ============================================================
-# VECTOR STORE
-# ============================================================
+def get_index() -> LegalIndex:
+    """Open the search index once, on first use."""
 
+    global _index
 
-def get_vectorstore():
-    """
-    Load the existing Chroma database lazily.
-    """
+    with _lock:
+        if _index is None:
+            if not VECTOR_DIR.exists():
+                raise RuntimeError(
+                    "The laws are not indexed yet. Run app.features.laws.sync, "
+                    "then app.features.laws.index."
+                )
 
-    global _vectorstore
+            _index = LegalIndex(store.DEFAULT_PATH, load_vectorstore(VECTOR_DIR))
 
-    if _vectorstore is None:
-
-        if not VECTOR_DB_DIR.exists():
-
-            raise RuntimeError(
-                "Vector database does not exist. "
-                "Run the ingestion endpoint first."
-            )
-
-        _vectorstore = load_vectorstore(
-            persist_directory=VECTOR_DB_DIR,
-            collection_name=COLLECTION_NAME,
-        )
-
-    return _vectorstore
-
-
-# ============================================================
-# LOCAL LLM
-# ============================================================
+        return _index
 
 
 def get_llm():
-    """
-    Create the local Ollama LLM lazily.
-    """
-
     global _llm
 
     if _llm is None:
-
         _llm = create_llm()
 
     return _llm
 
 
-# ============================================================
-# HEALTH
-# ============================================================
+def warm_up() -> None:
+    """Load everything at startup so the first question is not slow."""
 
+    try:
+        get_index().search("warm up", None, 1)
+        warm_up_llm(get_llm())
+        logger.info("Search index and answer model are ready")
+    except Exception:
+        logger.exception("Warm-up failed; will retry on the first question")
+
+
+def find_sources(request: RAGQuery) -> list[Document]:
+    try:
+        return retrieve(get_index(), request.query, k=request.k, act=request.act)
+    except Exception as exc:
+        logger.exception("Search failed")
+        raise HTTPException(status_code=500, detail="The search failed.") from exc
+
+
+# ============================================================
+# ROUTES
+# ============================================================
 
 @router.get("/health")
 def rag_health():
-
     return {
         "status": "ok",
-        "vector_database": VECTOR_DB_DIR.exists(),
-        "data_directory": DATA_DIR.exists(),
+        "laws_database": store.DEFAULT_PATH.exists(),
+        "vector_database": VECTOR_DIR.exists(),
     }
 
 
-# ============================================================
-# INGEST DOCUMENTS
-# ============================================================
-
-
-@router.post("/ingest")
-def ingest_documents():
-
-    global _vectorstore
+@router.post("/query", response_model=RAGResponse)
+def query_legal_rag(request: RAGQuery):
+    documents = find_sources(request)
 
     try:
-
-        # ----------------------------------------------------
-        # Check data directory
-        # ----------------------------------------------------
-
-        if not DATA_DIR.exists():
-
-            raise HTTPException(
-                status_code=404,
-                detail=f"Data directory not found: {DATA_DIR}",
-            )
-
-        # ----------------------------------------------------
-        # Find PDFs
-        # ----------------------------------------------------
-
-        pdf_files = list(
-            DATA_DIR.rglob("*.pdf")
-        )
-
-        if not pdf_files:
-
-            raise HTTPException(
-                status_code=404,
-                detail="No PDF documents found.",
-            )
-
-        chunks, counts = load_chunks(DATA_DIR)
-
-        if not chunks:
-
-            raise HTTPException(
-                status_code=500,
-                detail=(
-                    "No documents were produced "
-                    "after parsing."
-                ),
-            )
-
-        # ----------------------------------------------------
-        # Create Chroma vector database
-        # ----------------------------------------------------
-
-        _vectorstore = create_vectorstore(
-            documents=chunks,
-            persist_directory=VECTOR_DB_DIR,
-            collection_name=COLLECTION_NAME,
-        )
-
-        return {
-            "status": "success",
-            **counts,
-            "vector_database": str(
-                VECTOR_DB_DIR
-            ),
-        }
-
-    except HTTPException:
-
-        raise
-
+        answer = generate_answer(request.query, documents, get_llm())
     except Exception as exc:
+        logger.exception("Answer failed")
+        raise HTTPException(status_code=500, detail="The answer could not be written.") from exc
 
-        raise HTTPException(
-            status_code=500,
-            detail=f"Ingestion failed: {str(exc)}",
-        )
+    return RAGResponse(
+        query=request.query, answer=answer, sources=[to_source(d) for d in documents]
+    )
 
-# ============================================================
-# STREAMING QUERY — SSE
-# ============================================================
+
+def _event(name: str, data) -> str:
+    return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
 
 @router.post("/query/stream")
-def query_legal_rag_stream(
-    request: RAGQuery,
-):
-
-    try:
-
-        # ----------------------------------------------------
-        # Load resources
-        # ----------------------------------------------------
-
-        vectorstore = get_vectorstore()
-
-        llm = get_llm()
-
-        # ----------------------------------------------------
-        # Optional Act filter
-        # ----------------------------------------------------
-
-        metadata_filter = None
-
-        if request.act:
-
-            metadata_filter = {
-                "act": request.act
-            }
-
-        # ----------------------------------------------------
-        # Retrieve documents FIRST
-        # ----------------------------------------------------
-
-        documents = retrieve(
-            vectorstore=vectorstore,
-            query=request.query,
-            k=request.k,
-            filter=metadata_filter,
-        )
-
-        # ----------------------------------------------------
-        # SSE generator
-        # ----------------------------------------------------
-
-        def event_stream():
-
-            # ------------------------------------------------
-            # No results
-            # ------------------------------------------------
-
-            if not documents:
-
-                yield (
-                    "event: token\n"
-                    "data: "
-                    + json.dumps(
-                        "## Answer\n\n"
-                        "I could not find relevant information "
-                        "in the provided legal documents."
-                    )
-                    + "\n\n"
-                )
-
-                yield (
-                    "event: done\n"
-                    "data: {}\n\n"
-                )
-
-                return
-
-            # ------------------------------------------------
-            # Send source metadata first
-            # ------------------------------------------------
-
-            source_data = []
-
-            for doc in documents:
-
-                metadata = doc.metadata or {}
-
-                page_value = metadata.get(
-                    "page",
-                    metadata.get(
-                        "start_page"
-                    ),
-                )
-
-                chunk_id_value = metadata.get(
-                    "chunk_id"
-                )
-
-                source_data.append(
-                    {
-                        "content": doc.page_content,
-
-                        "act": metadata.get(
-                            "act"
-                        ),
-
-                        "section": metadata.get(
-                            "section"
-                        ),
-
-                        "chapter": metadata.get(
-                            "chapter"
-                        ),
-
-                        "category": metadata.get(
-                            "category"
-                        ),
-
-                        "source_file": metadata.get(
-                            "source_file"
-                        ),
-
-                        "page": page_value,
-
-                        "chunk_id": chunk_id_value,
-                    }
-                )
-
-            yield (
-                "event: sources\n"
-                "data: "
-                + json.dumps(
-                    source_data,
-                    ensure_ascii=False,
-                )
-                + "\n\n"
-            )
-
-            # ------------------------------------------------
-            # Stream LLM tokens
-            # ------------------------------------------------
-
-            try:
-
-                for token in stream_answer(
-                    query=request.query,
-                    documents=documents,
-                    llm=llm,
-                ):
-
-                    yield (
-                        "event: token\n"
-                        "data: "
-                        + json.dumps(
-                            token,
-                            ensure_ascii=False,
-                        )
-                        + "\n\n"
-                    )
-
-            except Exception as exc:
-
-                yield (
-                    "event: error\n"
-                    "data: "
-                    + json.dumps(
-                        str(exc)
-                    )
-                    + "\n\n"
-                )
-
-                return
-
-            # ------------------------------------------------
-            # Finished
-            # ------------------------------------------------
-
-            yield (
-                "event: done\n"
-                "data: {}\n\n"
-            )
-
-
-        # ----------------------------------------------------
-        # Return SSE response
-        # ----------------------------------------------------
-
-        return StreamingResponse(
-            event_stream(),
-            media_type="text/event-stream",
-            headers={
-                "Cache-Control": "no-cache",
-                "Connection": "keep-alive",
-                "X-Accel-Buffering": "no",
-            },
-        )
-
-    except Exception as exc:
-
-        raise HTTPException(
-            status_code=500,
-            detail=(
-                f"RAG streaming query failed: "
-                f"{str(exc)}"
-            ),
-        )
-    
-# ============================================================
-# QUERY
-# ============================================================
-
-
-@router.post(
-    "/query",
-    response_model=RAGResponse,
-)
-def query_legal_rag(
-    request: RAGQuery,
-):
-
-    try:
-
-        # ----------------------------------------------------
-        # Load resources
-        # ----------------------------------------------------
-
-        vectorstore = get_vectorstore()
-
-        llm = get_llm()
-
-        # ----------------------------------------------------
-        # Optional Act filter
-        # ----------------------------------------------------
-
-        metadata_filter = None
-
-        if request.act:
-
-            metadata_filter = {
-                "act": request.act
-            }
-
-        # ----------------------------------------------------
-        # Retrieve documents
-        # ----------------------------------------------------
-
-        documents = retrieve(
-            vectorstore=vectorstore,
-            query=request.query,
-            k=request.k,
-            filter=metadata_filter,
-        )
-
-        # ----------------------------------------------------
-        # No results
-        # ----------------------------------------------------
-
-        if not documents:
-
-            return RAGResponse(
-                query=request.query,
-                answer=(
-                    "## Answer\n\n"
-                    "I could not find relevant information "
-                    "in the provided legal documents."
-                ),
-                sources=[],
-            )
-
-        # ----------------------------------------------------
-        # Generate Markdown answer
-        # ----------------------------------------------------
-
-        answer = generate_answer(
-            query=request.query,
-            documents=documents,
-            llm=llm,
-        )
-
-        # ----------------------------------------------------
-        # Build sources
-        # ----------------------------------------------------
-
-        sources = []
-
-        for doc in documents:
-
-            metadata = doc.metadata or {}
-
-            page_value = metadata.get(
-                "page",
-                metadata.get("start_page"),
-            )
-
-            # Make sure page is an integer when possible.
-            if page_value is not None:
-
-                try:
-                    page_value = int(page_value)
-
-                except (
-                    TypeError,
-                    ValueError,
-                ):
-
-                    page_value = None
-
-            chunk_id_value = metadata.get(
-                "chunk_id"
-            )
-
-            if chunk_id_value is not None:
-
-                try:
-                    chunk_id_value = int(
-                        chunk_id_value
-                    )
-
-                except (
-                    TypeError,
-                    ValueError,
-                ):
-
-                    chunk_id_value = None
-
-            sources.append(
-                SourceDocument(
-                    content=doc.page_content,
-
-                    act=metadata.get(
-                        "act"
-                    ),
-
-                    section=metadata.get(
-                        "section"
-                    ),
-
-                    chapter=metadata.get(
-                        "chapter"
-                    ),
-
-                    category=metadata.get(
-                        "category"
-                    ),
-
-                    source_file=metadata.get(
-                        "source_file"
-                    ),
-
-                    page=page_value,
-
-                    chunk_id=chunk_id_value,
-                )
-            )
-
-        # ----------------------------------------------------
-        # Final API response
-        # ----------------------------------------------------
-
-        return RAGResponse(
-            query=request.query,
-            answer=answer,
-            sources=sources,
-        )
-
-    except HTTPException:
-
-        raise
-
-    except Exception as exc:
-
-        print(
-            "\n"
-            "=================================================="
-        )
-
-        print(
-            "RAG QUERY ERROR"
-        )
-
-        print(
-            "=================================================="
-        )
-
-        print(
-            f"Error type: {type(exc).__name__}"
-        )
-
-        print(
-            f"Error: {exc}"
-        )
-
-        print(
-            "=================================================="
-        )
-
-        raise HTTPException(
-            status_code=500,
-            detail=f"RAG query failed: {str(exc)}",
-        )
-
-
-# ============================================================
-# DEBUG: SEMANTIC SEARCH
-# ============================================================
-
-
-@router.get("/debug/search")
-def debug_search(
-    query: str,
-    k: int = 5,
-):
-
-    try:
-
-        vectorstore = get_vectorstore()
-
-        documents = vectorstore.similarity_search(
-            query,
-            k=k,
-        )
-
-        return {
-            "query": query,
-            "count": len(documents),
-
-            "results": [
-                {
-                    "content": doc.page_content,
-
-                    "metadata": doc.metadata,
-                }
-
-                for doc in documents
-            ],
-        }
-
-    except Exception as exc:
-
-        raise HTTPException(
-            status_code=500,
-            detail=str(exc),
-        )
-
-
-# ============================================================
-# DEBUG: EXACT SECTION SEARCH
-# ============================================================
-
-
-@router.get(
-    "/debug/section/{section_number}"
-)
-def debug_section(
-    section_number: str,
-):
-
-    try:
-
-        vectorstore = get_vectorstore()
-
-        # ----------------------------------------------------
-        # Search Chroma using exact metadata
-        # ----------------------------------------------------
-
-        results = vectorstore.get(
-            where={
-                "section": section_number
-            }
-        )
-
-        documents = results.get(
-            "documents",
-            [],
-        )
-
-        metadatas = results.get(
-            "metadatas",
-            [],
-        )
-
-        # ----------------------------------------------------
-        # Build response
-        # ----------------------------------------------------
-
-        output = []
-
-        for index, content in enumerate(
-            documents
-        ):
-
-            metadata = {}
-
-            if index < len(metadatas):
-
-                metadata = (
-                    metadatas[index]
-                    or {}
-                )
-
-            output.append(
-                {
-                    "content": content,
-                    "metadata": metadata,
-                }
-            )
-
-        return {
-            "section": section_number,
-            "count": len(output),
-            "results": output,
-        }
-
-    except Exception as exc:
-
-        raise HTTPException(
-            status_code=500,
-            detail=(
-                f"Section debug failed: {str(exc)}"
-            ),
-        )
+def query_legal_rag_stream(request: RAGQuery):
+    """Server-sent events: sources, then tokens, then done (or error)."""
+
+    documents = find_sources(request)
+
+    def events() -> Iterator[str]:
+        yield _event("sources", [to_source(d).model_dump() for d in documents])
+
+        try:
+            for token in stream_answer(request.query, documents, get_llm()):
+                yield _event("token", token)
+        except Exception:
+            logger.exception("Answer failed")
+            yield _event("error", "The answer could not be written. Is Ollama running?")
+            return
+
+        yield _event("done", {})
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

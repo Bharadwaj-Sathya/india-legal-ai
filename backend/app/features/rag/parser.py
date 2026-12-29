@@ -20,8 +20,11 @@ from langchain_core.documents import Document
 # print "57.Whoever abets..." and "1.(1) This Act...". Only after a
 # full stop, or text such as "21)] as may be" would match.
 #
+# Sections inserted by amendment start with a footnote mark and a
+# bracket: "1[21A. The State shall provide...".
+#
 SECTION_HEADING_PATTERN = re.compile(
-    r"""^[ \t]*["']?(\d+[A-Za-z]?)(?:\.[ \t]*|[)\-:][ \t]+)(?=[^\s\d])(.+?)["']?[ \t]*$"""
+    r"""^[ \t]*(?:['"*\d \t\uf000-\uf8ff]{0,5}\[)?["']?(\d+[A-Z]{0,3})(?:\.[ \t]*|[)\-:][ \t]+)(?=[^\s\d]|\d{1,2}\[)(.+?)["']?[ \t]*$"""
 )
 
 
@@ -609,6 +612,11 @@ def parse_legal_sections(
                             possible_title
                         )
                         and not is_section_reference(
+                            possible_title
+                        )
+                        # A page number, or the end of a citation such
+                        # as "(1981) SCC (Cr) 354.", then a real heading.
+                        and not extract_section_heading(
                             possible_title
                         )
                     ):
