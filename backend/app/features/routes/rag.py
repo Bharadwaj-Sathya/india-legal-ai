@@ -5,14 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from langchain_community.document_loaders import PyPDFLoader
-
-from app.features.rag.parser import (
-    enrich_metadata,
-    parse_legal_sections,
-)
-
-from app.features.rag.chunker import chunk_documents
+from app.features.rag.ingestion import load_chunks
 
 from app.features.rag.embeddings import (
     create_vectorstore,
@@ -221,89 +214,9 @@ def ingest_documents():
                 detail="No PDF documents found.",
             )
 
-        documents = []
+        chunks, counts = load_chunks(DATA_DIR)
 
-        total_pages = 0
-
-        total_sections = 0
-
-        # ----------------------------------------------------
-        # Load and parse every PDF
-        # ----------------------------------------------------
-
-        for pdf_path in pdf_files:
-
-            category = pdf_path.parent.name
-
-            act_name = pdf_path.stem
-
-            print(
-                f"\nProcessing: {pdf_path.name}"
-            )
-
-            print(
-                f"Category: {category}"
-            )
-
-            print(
-                f"Act: {act_name}"
-            )
-
-            # ------------------------------------------------
-            # Load PDF
-            # ------------------------------------------------
-
-            loader = PyPDFLoader(
-                str(pdf_path)
-            )
-
-            pages = loader.load()
-
-            total_pages += len(pages)
-
-            print(
-                f"Pages loaded: {len(pages)}"
-            )
-
-            # ------------------------------------------------
-            # Add common metadata
-            # ------------------------------------------------
-
-            pages = enrich_metadata(
-                documents=pages,
-                category=category,
-                act_name=act_name,
-                source_file=pdf_path.name,
-            )
-
-            # ------------------------------------------------
-            # Parse actual legal sections
-            # ------------------------------------------------
-
-            sections = parse_legal_sections(
-                pages
-            )
-
-            total_sections += len(sections)
-
-            print(
-                f"Legal sections/pages produced: "
-                f"{len(sections)}"
-            )
-
-            # ------------------------------------------------
-            # Add parsed documents
-            # ------------------------------------------------
-
-            documents.extend(
-                sections
-            )
-
-        # ----------------------------------------------------
-        # Safety check
-        # ----------------------------------------------------
-
-        if not documents:
+        if not chunks:
 
             raise HTTPException(
                 status_code=500,
@@ -312,31 +225,6 @@ def ingest_documents():
                     "after parsing."
                 ),
             )
-
-        # ----------------------------------------------------
-        # Chunk legal sections
-        # ----------------------------------------------------
-        #
-        # Legal-aware chunks should be reasonably large so
-        # that subsection context is not unnecessarily lost.
-        #
-        # ----------------------------------------------------
-
-        chunks = chunk_documents(
-            documents,
-            chunk_size=1600,
-            chunk_overlap=150,
-        )
-
-        print(
-            f"\nTotal parsed documents: "
-            f"{len(documents)}"
-        )
-
-        print(
-            f"Total chunks: "
-            f"{len(chunks)}"
-        )
 
         # ----------------------------------------------------
         # Create Chroma vector database
@@ -350,10 +238,7 @@ def ingest_documents():
 
         return {
             "status": "success",
-            "pdf_files": len(pdf_files),
-            "pages": total_pages,
-            "parsed_documents": total_sections,
-            "chunks": len(chunks),
+            **counts,
             "vector_database": str(
                 VECTOR_DB_DIR
             ),

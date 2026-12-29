@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+import re
 from typing import Any
 
 from langchain_chroma import Chroma
@@ -7,145 +9,111 @@ from langchain_core.documents import Document
 
 from app.features.rag.query_analyzer import analyze_query
 
+logger = logging.getLogger(__name__)
+
 
 # ============================================================
-# INTENT PROFILES
+# TOPICS
 # ============================================================
 
-INTENT_PROFILES: dict[str, dict[str, list[str]]] = {
-    "arrest_rights": {
-        "keywords": [
-            "arrest",
-            "arrested",
-            "rights",
-            "grounds of arrest",
-            "bail",
-            "detention",
-            "custody",
-            "police",
-            "magistrate",
-            "nominated person",
-            "inform",
-            "inform arrested person",
-            "legal practitioner",
-            "medical examination",
-        ],
-        "priority_sections": [
-            "50",
-            "50A",
-            "57",
-            "54",
-            "56",
-            "50",
-            "41A",
-            "41",
-            "46",
-            "167",
-            "436",
-            "437",
-            "438",
-        ],
+# Common questions and the provisions that answer them. Section numbers
+# only mean something within an Act, so priorities are stored per Act.
+# The first topic whose pattern matches the user's question is used.
+TOPICS: dict[str, dict[str, Any]] = {
+    "arrest": {
+        "pattern": r"\barrest|\bdetain|\bdetention|\bcustody",
+        "keywords": ["arrest", "grounds of arrest", "magistrate", "custody"],
+        "sections": {
+            "bnss_2023": {
+                "47": 15, "48": 13, "58": 12, "38": 11, "57": 8, "53": 7, "35": 4,
+            },
+            "crpc_1973": {
+                "50": 15, "50A": 13, "57": 12, "56": 8, "54": 7, "41": 4,
+            },
+            "constitution_of_india": {"22": 14},
+        },
     },
-
     "bail": {
-        "keywords": [
-            "bail",
-            "release",
-            "bond",
-            "sureties",
-            "bailable",
-            "non-bailable",
-            "custody",
-        ],
-        "priority_sections": [
-            "436",
-            "437",
-            "438",
-            "439",
-            "440",
-        ],
+        "pattern": r"\bbail",
+        "keywords": ["bail", "bond", "sureties", "non-bailable"],
+        "sections": {
+            "bnss_2023": {"478": 10, "480": 10, "482": 9, "483": 8, "479": 7},
+            "crpc_1973": {"436": 10, "437": 10, "438": 9, "439": 8, "436A": 7},
+        },
     },
-
-    "cheating": {
-        "keywords": [
-            "cheating",
-            "dishonestly",
-            "property",
-            "delivery",
-            "fraud",
-            "deception",
-        ],
-        "priority_sections": [
-            "415",
-            "416",
-            "417",
-            "418",
-            "419",
-            "420",
-        ],
-    },
-
-    "theft": {
-        "keywords": [
-            "theft",
-            "dishonestly",
-            "movable property",
-            "possession",
-            "property",
-        ],
-        "priority_sections": [
-            "378",
-            "379",
-            "380",
-            "381",
-            "382",
-        ],
-    },
-
     "murder": {
-        "keywords": [
-            "murder",
-            "death",
-            "intention",
-            "knowledge",
-            "causing death",
-            "culpable homicide",
-        ],
-        "priority_sections": [
-            "299",
-            "300",
-            "301",
-            "302",
-            "304",
-        ],
+        "pattern": r"\bmurder|\bhomicide",
+        "keywords": ["murder", "culpable homicide", "death"],
+        "sections": {
+            "bns_2023": {"103": 12, "101": 11, "105": 7, "100": 7},
+            "ipc_1860": {"302": 12, "300": 11, "304": 7, "299": 7},
+        },
+    },
+    "cheating": {
+        "pattern": r"\bcheat",
+        "keywords": ["cheating", "dishonestly", "deceiving"],
+        "sections": {
+            "bns_2023": {"318": 12, "319": 8},
+            "ipc_1860": {"420": 12, "415": 11, "417": 8, "416": 6},
+        },
+    },
+    "theft": {
+        "pattern": r"\btheft|\bsteal|\bstolen",
+        "keywords": ["theft", "dishonestly", "movable property"],
+        "sections": {
+            "bns_2023": {"303": 12, "305": 7, "304": 6, "306": 5, "307": 5},
+            "ipc_1860": {"379": 12, "378": 11, "380": 7, "381": 5, "382": 5},
+        },
     },
 }
 
 
-# ============================================================
-# BASIC RETRIEVER
-# ============================================================
+def detect_topic(query: str) -> dict[str, Any] | None:
+    for topic in TOPICS.values():
+        if re.search(topic["pattern"], query, re.IGNORECASE):
+            return topic
 
-def create_retriever(
-    vectorstore: Chroma,
-    k: int = 5,
-):
-    """
-    Create the default LangChain similarity retriever.
-
-    This function is kept for compatibility with the rest of
-    the application.
-    """
-
-    return vectorstore.as_retriever(
-        search_type="similarity",
-        search_kwargs={"k": k},
-    )
+    return None
 
 
 # ============================================================
-# EXACT SECTION SEARCH
+# EXACT SEARCH
 # ============================================================
+
+def _act_of(document: Document) -> str:
+    return str(document.metadata.get("act", ""))
+
+
+def _section_of(document: Document) -> str:
+    return str(document.metadata.get("section", ""))
+
+
+def _get(vectorstore: Chroma, where: dict[str, Any]) -> list[Document]:
+    results = vectorstore.get(where=where)
+
+    documents = [
+        Document(page_content=content, metadata=metadata or {})
+        for content, metadata in zip(results["documents"], results["metadatas"])
+    ]
+
+    documents.sort(key=lambda d: d.metadata.get("chunk_id", 0))
+
+    # A section also appears in the table of contents as a bare title.
+    # Drop those when the real text is there too.
+    has_text = {
+        (_act_of(d), _section_of(d)) for d in documents if not _is_title_only(d)
+    }
+
+    return [
+        d
+        for d in documents
+        if not _is_title_only(d) or (_act_of(d), _section_of(d)) not in has_text
+    ]
+
+
+def _is_title_only(document: Document) -> bool:
+    return len(document.page_content) < 200 and "\n" not in document.page_content.strip()
+
 
 def section_search(
     vectorstore: Chroma,
@@ -153,396 +121,125 @@ def section_search(
     k: int = 5,
     act: str | None = None,
 ) -> list[Document]:
-    """
-    Retrieve documents belonging to an exact legal section.
+    """Documents of one exact section, optionally within one Act."""
 
-    If an Act is provided, both section and Act are filtered.
-    """
-
-    section = str(section).strip()
+    where: dict[str, Any] = {"section": section}
 
     if act:
-        where = {
-            "$and": [
-                {"section": section},
-                {"act": act},
-            ]
-        }
-    else:
-        where = {
-            "section": section,
-        }
+        where = {"$and": [where, {"act": act}]}
 
-    results = vectorstore.get(where=where)
+    documents = _get(vectorstore, where)
 
-    documents = results.get("documents", [])
-    metadatas = results.get("metadatas", [])
+    if act:
+        return documents[:k]
 
+    # The same number exists in many Acts: show some of each.
+    by_act: dict[str, list[Document]] = {}
+
+    for document in documents:
+        by_act.setdefault(_act_of(document), []).append(document)
+
+    return _interleave(list(by_act.values()), k)
+
+
+# ============================================================
+# RANKING
+# ============================================================
+
+def keyword_score(document: Document, keywords: list[str]) -> float:
+    """Keyword matches, worth more in the section title. Capped so that a
+    long keyword list cannot outweigh everything else."""
+
+    content = document.page_content.lower()
+    title = str(document.metadata.get("section_title", "")).lower()
+
+    score = 0.0
+
+    for keyword in {k.lower().strip() for k in keywords}:
+        if not keyword:
+            continue
+        if keyword in title:
+            score += 2.0
+        if keyword in content:
+            score += 0.5
+
+    return min(score, 6.0)
+
+
+def _interleave(groups: list[list[Document]], k: int) -> list[Document]:
     output: list[Document] = []
 
-    for index, content in enumerate(documents):
-        metadata: dict[str, Any] = {}
+    for position in range(max((len(g) for g in groups), default=0)):
+        output.extend(g[position] for g in groups if position < len(g))
 
-        if index < len(metadatas):
-            metadata = metadatas[index] or {}
+    return output[:k]
 
-        output.append(
-            Document(
-                page_content=content,
-                metadata=metadata,
-            )
+
+def _ranked_search(
+    vectorstore: Chroma,
+    search_query: str,
+    k: int,
+    act: str | None,
+    likely_act: str | None,
+    topic: dict[str, Any] | None,
+    keywords: list[str],
+) -> list[Document]:
+    """Semantic search plus the topic's key provisions, reranked, with one
+    result per section of each Act."""
+
+    candidates = vectorstore.similarity_search(
+        search_query,
+        k=max(k * 10, 40),
+        filter={"act": act} if act else None,
+    )
+
+    ranks = {d.metadata.get("chunk_id"): i for i, d in enumerate(candidates)}
+    priorities: dict[str, dict[str, int]] = topic["sections"] if topic else {}
+
+    for topic_act, sections in priorities.items():
+        if act and topic_act != act:
+            continue
+
+        found = _get(
+            vectorstore,
+            {"$and": [{"act": topic_act}, {"section": {"$in": list(sections)}}]},
         )
+        candidates.extend(
+            d for d in found if d.metadata.get("chunk_id") not in ranks
+        )
+
+    def score(document: Document) -> float:
+        rank = ranks.get(document.metadata.get("chunk_id"), len(ranks))
+        document_act = _act_of(document)
+
+        total = 6.0 / (1 + rank / 5)
+        total += keyword_score(document, keywords)
+        total += priorities.get(document_act, {}).get(_section_of(document), 0)
+
+        if likely_act and document_act == likely_act:
+            total += 2.0
+        if _is_title_only(document):
+            total -= 5.0
+
+        return total
+
+    seen: set[tuple[str, str]] = set()
+    output: list[Document] = []
+
+    for document in sorted(candidates, key=score, reverse=True):
+        key = (_act_of(document), _section_of(document))
+
+        if key in seen:
+            continue
+
+        seen.add(key)
+        output.append(document)
 
     return output[:k]
 
 
 # ============================================================
-# KEYWORD SCORE
-# ============================================================
-
-def keyword_score(
-    document: Document,
-    keywords: list[str],
-) -> float:
-    """
-    Score a document based on keyword matches.
-
-    Section title matches are intentionally weighted much more
-    heavily than ordinary content matches.
-
-    Example:
-
-        "Person arrested to be informed of grounds of arrest
-         and of right to bail."
-
-    should receive a strong score for an arrest-rights query.
-    """
-
-    if not keywords:
-        return 0.0
-
-    content = (document.page_content or "").lower()
-
-    metadata = document.metadata or {}
-
-    title = str(
-        metadata.get("section_title", "")
-    ).lower()
-
-    score = 0.0
-
-    for keyword in keywords:
-
-        keyword = str(keyword).lower().strip()
-
-        if not keyword:
-            continue
-
-        # Strong signal:
-        # keyword appears in the section title.
-        if keyword in title:
-            score += 8.0
-
-        # Weaker signal:
-        # keyword appears somewhere in the section content.
-        if keyword in content:
-            score += 0.75
-
-    return score
-
-
-# ============================================================
-# INTENT SCORE
-# ============================================================
-
-def intent_score(
-    document: Document,
-    intent: str | None,
-) -> float:
-    """
-    Give sections an intent-specific priority.
-
-    Arrest-rights questions use a manually ordered priority
-    because not every arrest-related section is equally useful.
-
-    For example:
-
-        Section 50  -> very important
-        Section 50A -> very important
-        Section 57  -> important
-        Section 81  -> low priority because it concerns a
-                       warrant-arrest procedure.
-    """
-
-    if not intent:
-        return 0.0
-
-    metadata = document.metadata or {}
-
-    section = str(
-        metadata.get("section", "")
-    ).strip()
-
-    # --------------------------------------------------------
-    # ARREST RIGHTS
-    # --------------------------------------------------------
-
-    if intent == "arrest_rights":
-
-        priority = {
-            "50": 15.0,
-            "50A": 14.0,
-            "57": 10.0,
-            "54": 8.0,
-            "56": 7.0,
-            "41A": 6.0,
-            "41": 5.0,
-            "46": 3.0,
-            "167": 3.0,
-            "436": 3.0,
-            "437": 3.0,
-            "438": 3.0,
-
-            # Section 81 is mainly relevant when the arrest
-            # relates to a warrant.
-            "81": 0.5,
-        }
-
-        return priority.get(section, 0.0)
-
-    # --------------------------------------------------------
-    # OTHER INTENTS
-    # --------------------------------------------------------
-
-    profile = INTENT_PROFILES.get(intent)
-
-    if not profile:
-        return 0.0
-
-    priority_sections = profile.get(
-        "priority_sections",
-        [],
-    )
-
-    if section in priority_sections:
-        return 5.0
-
-    return 0.0
-
-
-# ============================================================
-# ACT SCORE
-# ============================================================
-
-def act_score(
-    document: Document,
-    act: str | None,
-) -> float:
-    """
-    Give a small additional score when the document belongs
-    to the requested Act.
-
-    Actual Act filtering is still performed in Chroma when
-    possible. This score is an additional ranking signal.
-    """
-
-    if not act:
-        return 0.0
-
-    metadata = document.metadata or {}
-
-    document_act = str(
-        metadata.get("act", "")
-    ).strip()
-
-    if document_act.lower() == act.lower():
-        return 2.0
-
-    return 0.0
-
-
-# ============================================================
-# DIRECT CONTENT SCORE
-# ============================================================
-
-def direct_content_score(
-    document: Document,
-    intent: str | None,
-) -> float:
-    """
-    Detect strong phrases directly related to the intent.
-
-    These are additional ranking signals and do not replace
-    semantic search.
-    """
-
-    content = (
-        document.page_content or ""
-    ).lower()
-
-    metadata = document.metadata or {}
-
-    title = str(
-        metadata.get("section_title", "")
-    ).lower()
-
-    # Combine title + content so important legal headings
-    # also contribute.
-    searchable_text = f"{title} {content}"
-
-    # --------------------------------------------------------
-    # ARREST RIGHTS
-    # --------------------------------------------------------
-
-    if intent == "arrest_rights":
-
-        score = 0.0
-
-        strong_phrases = [
-            "person arrested",
-            "arrested person",
-            "grounds of arrest",
-            "right to bail",
-            "entitled to be released on bail",
-            "inform the arrested person",
-            "inform the person arrested",
-            "nominated person",
-            "nominated person about the arrest",
-            "not be detained",
-            "twenty-four hours",
-            "24 hours",
-            "before a magistrate",
-            "produced before a magistrate",
-            "medical practitioner",
-            "examination of arrested person",
-            "examination of the body",
-        ]
-
-        for phrase in strong_phrases:
-
-            if phrase in searchable_text:
-                score += 2.0
-
-        return score
-
-    return 0.0
-
-
-# ============================================================
-# LEGAL RELEVANCE SCORE
-# ============================================================
-
-def legal_relevance_score(
-    document: Document,
-    intent: str | None,
-    keywords: list[str],
-    act: str | None,
-    semantic_rank: int,
-) -> float:
-    """
-    Combine multiple ranking signals.
-
-    Score components:
-
-        1. semantic similarity rank
-        2. keyword matches
-        3. intent-specific section priority
-        4. Act match
-        5. direct legal phrase match
-    """
-
-    # Semantic rank signal.
-    semantic_score = 1.0 / (
-        semantic_rank + 1
-    )
-
-    keywords_score = keyword_score(
-        document=document,
-        keywords=keywords,
-    )
-
-    intent_relevance = intent_score(
-        document=document,
-        intent=intent,
-    )
-
-    act_relevance = act_score(
-        document=document,
-        act=act,
-    )
-
-    direct_score = direct_content_score(
-        document=document,
-        intent=intent,
-    )
-
-    total_score = (
-        semantic_score
-        + keywords_score * 0.6
-        + intent_relevance
-        + act_relevance
-        + direct_score
-    )
-
-    return total_score
-
-
-# ============================================================
-# DEDUPLICATION
-# ============================================================
-
-def deduplicate_by_section(
-    documents: list[Document],
-    max_per_section: int = 1,
-) -> list[Document]:
-    """
-    Keep at most N documents from each legal section.
-
-    This prevents results such as:
-
-        56
-        81
-        56
-        81
-        57
-
-    and instead gives broader section coverage.
-    """
-
-    output: list[Document] = []
-
-    section_counts: dict[str, int] = {}
-
-    for document in documents:
-
-        metadata = document.metadata or {}
-
-        section = str(
-            metadata.get("section", "")
-        ).strip()
-
-        # Documents without section metadata are retained.
-        if not section:
-            output.append(document)
-            continue
-
-        count = section_counts.get(
-            section,
-            0,
-        )
-
-        if count >= max_per_section:
-            continue
-
-        section_counts[section] = count + 1
-
-        output.append(document)
-
-    return output
-
-
-# ============================================================
-# MAIN LEGAL RETRIEVER
+# MAIN RETRIEVER
 # ============================================================
 
 def retrieve(
@@ -552,408 +249,59 @@ def retrieve(
     filter: dict[str, Any] | None = None,
 ) -> list[Document]:
     """
-    Intent-aware legal retrieval.
+    Retrieve the provisions most relevant to a legal question.
 
-    Pipeline:
-
-        User query
-            ↓
-        Query analysis
-            ↓
-        Exact section search
-            ↓
-        Semantic candidate retrieval
-            ↓
-        Legal reranking
-            ↓
-        Section deduplication
-            ↓
-        Final top-k documents
+    Acts chosen by the caller or named in the question limit the search.
+    The model's own guess at the Act only nudges the ranking, because a
+    wrong guess would otherwise hide the right answer.
     """
-
-    # ========================================================
-    # 1. ANALYZE QUERY
-    # ========================================================
 
     analysis = analyze_query(query)
 
-    intent = analysis.get("intent")
+    acts: list[str] = (
+        [filter["act"]] if filter and "act" in filter else analysis["acts"]
+    )
+    likely_act = analysis["act"]
+    section = analysis["section"]
+    topic = detect_topic(query)
+    keywords = analysis["keywords"] + (topic["keywords"] if topic else [])
 
-    analyzed_act = analysis.get("act")
-
-    section = analysis.get("section")
-
-    search_query = analysis.get(
-        "search_query",
-        query,
+    logger.info(
+        "Query analysis: acts=%s likely_act=%s section=%s", acts, likely_act, section
     )
 
-    analyzer_keywords = analysis.get(
-        "keywords",
-        [],
-    )
-
-    # ========================================================
-    # 2. DETERMINE ACT
-    # ========================================================
-
-    act = analyzed_act
-
-    # Explicit API filter takes priority.
-    if filter and "act" in filter:
-        act = filter["act"]
-
-    # ========================================================
-    # 3. BUILD KEYWORD LIST
-    # ========================================================
-
-    profile = INTENT_PROFILES.get(
-        intent,
-        {
-            "keywords": [],
-            "priority_sections": [],
-        },
-    )
-
-    intent_keywords = profile.get(
-        "keywords",
-        [],
-    )
-
-    keywords = list(
-        dict.fromkeys(
-            [
-                *analyzer_keywords,
-                *intent_keywords,
-            ]
+    def ranked(search_query: str, act: str | None) -> list[Document]:
+        return _ranked_search(
+            vectorstore, search_query, k, act, likely_act, topic, keywords
         )
-    )
 
-    # ========================================================
-    # 4. DEBUG QUERY ANALYSIS
-    # ========================================================
+    # Several Acts named: take results from each of them in turn.
+    if len(acts) > 1:
+        search_query = analysis["search_query"]
+        exact: dict[str, list[Document]] = {}
 
-    print()
+        # The same number is a different law in another Act, so use the
+        # first Act that has it and match the others on its text.
+        if section:
+            for act in acts:
+                if found := section_search(vectorstore, section, k, act):
+                    exact[act] = found
+                    search_query = found[0].page_content[:600]
+                    break
 
-    print("=" * 70)
-    print("LEGAL QUERY ANALYSIS")
-    print("=" * 70)
+        return _interleave(
+            [exact.get(act) or ranked(search_query, act) for act in acts], k
+        )
 
-    print(
-        f"Original query : {query}"
-    )
-
-    print(
-        f"Intent         : {intent}"
-    )
-
-    print(
-        f"Act            : {act}"
-    )
-
-    print(
-        f"Section        : {section}"
-    )
-
-    print(
-        f"Search query   : {search_query}"
-    )
-
-    print(
-        f"Keywords       : {keywords}"
-    )
-
-    print("=" * 70)
-
-    # ========================================================
-    # 5. EXACT SECTION SEARCH
-    # ========================================================
+    act = acts[0] if acts else None
 
     if section:
+        documents = section_search(vectorstore, section, k, act or likely_act)
 
-        exact_results = section_search(
-            vectorstore=vectorstore,
-            section=str(section),
-            k=k,
-            act=act,
-        )
+        if not documents and not act:
+            documents = section_search(vectorstore, section, k)
 
-        if exact_results:
+        if documents:
+            return documents
 
-            print(
-                f"Exact section match: {section}"
-            )
-
-            return exact_results
-
-    # ========================================================
-    # 6. SEMANTIC CANDIDATE RETRIEVAL
-    # ========================================================
-
-    # Retrieve a larger pool than the final k.
-
-    # Example:
-    #
-    # final k = 5
-    # candidate pool = 50
-    #
-    # This gives the reranker enough candidates to find
-    # important legal provisions that may not initially be
-    # in the top 5 semantic results.
-
-    candidate_k = max(
-        k * 10,
-        40,
-    )
-
-    search_kwargs: dict[str, Any] = {
-        "k": candidate_k,
-    }
-
-    # ========================================================
-    # 7. ACT FILTER
-    # ========================================================
-
-    if filter:
-
-        search_kwargs["filter"] = filter
-
-    elif act:
-
-        search_kwargs["filter"] = {
-            "act": act,
-        }
-
-    # ========================================================
-    # 8. SEMANTIC SEARCH
-    # ========================================================
-
-    semantic_results = (
-        vectorstore.similarity_search(
-            search_query,
-            **search_kwargs,
-        )
-    )
-
-    if not semantic_results:
-        print(
-            "No semantic retrieval results."
-        )
-
-        return []
-
-    # ========================================================
-    # 9. RERANK
-    # ========================================================
-
-    scored: list[
-        tuple[float, Document]
-    ] = []
-
-    for rank, document in enumerate(
-        semantic_results
-    ):
-
-        score = legal_relevance_score(
-            document=document,
-            intent=intent,
-            keywords=keywords,
-            act=act,
-            semantic_rank=rank,
-        )
-
-        scored.append(
-            (
-                score,
-                document,
-            )
-        )
-
-    # Highest score first.
-
-    scored.sort(
-        key=lambda item: item[0],
-        reverse=True,
-    )
-
-    # ========================================================
-    # 10. DEBUG RERANKING
-    # ========================================================
-
-    print()
-
-    print("=" * 70)
-    print("LEGAL RERANKING")
-    print("=" * 70)
-
-    for rank, (
-        score,
-        document,
-    ) in enumerate(
-        scored[:20],
-        start=1,
-    ):
-
-        metadata = (
-            document.metadata or {}
-        )
-
-        print(
-            f"{rank}. "
-            f"score={score:.3f} "
-            f"section={metadata.get('section')} "
-            f"title={metadata.get('section_title', '')} "
-            f"act={metadata.get('act')}"
-        )
-
-    print("=" * 70)
-
-    # ========================================================
-    # 11. EXTRACT RANKED DOCUMENTS
-    # ========================================================
-
-    ranked_documents = [
-        document
-        for _, document in scored
-    ]
-
-    # ========================================================
-    # 12. SECTION-LEVEL DEDUPLICATION
-    # ========================================================
-
-    unique_sections = (
-        deduplicate_by_section(
-            ranked_documents,
-            max_per_section=1,
-        )
-    )
-
-    # ========================================================
-    # 13. FILL REMAINING SLOTS
-    # ========================================================
-
-    if len(unique_sections) < k:
-
-        selected_keys = set()
-
-        for document in unique_sections:
-
-            metadata = (
-                document.metadata or {}
-            )
-
-            key = (
-                str(
-                    metadata.get(
-                        "source_file",
-                        "",
-                    )
-                ),
-                str(
-                    metadata.get(
-                        "section",
-                        "",
-                    )
-                ),
-                str(
-                    metadata.get(
-                        "chunk_id",
-                        "",
-                    )
-                ),
-            )
-
-            selected_keys.add(key)
-
-        for _, document in scored:
-
-            metadata = (
-                document.metadata or {}
-            )
-
-            key = (
-                str(
-                    metadata.get(
-                        "source_file",
-                        "",
-                    )
-                ),
-                str(
-                    metadata.get(
-                        "section",
-                        "",
-                    )
-                ),
-                str(
-                    metadata.get(
-                        "chunk_id",
-                        "",
-                    )
-                ),
-            )
-
-            if key in selected_keys:
-                continue
-
-            unique_sections.append(
-                document
-            )
-
-            selected_keys.add(key)
-
-            if len(unique_sections) >= k:
-                break
-
-    # ========================================================
-    # 14. FINAL RESULTS
-    # ========================================================
-
-    final_documents = unique_sections[:k]
-
-    print()
-
-    print("=" * 70)
-    print("FINAL RETRIEVAL")
-    print("=" * 70)
-
-    for index, document in enumerate(
-        final_documents,
-        start=1,
-    ):
-
-        metadata = (
-            document.metadata or {}
-        )
-
-        print(
-            f"{index}. "
-            f"section={metadata.get('section')} "
-            f"title={metadata.get('section_title', '')} "
-            f"act={metadata.get('act')}"
-        )
-
-    print("=" * 70)
-
-    return final_documents
-
-
-# ============================================================
-# SIMPLE SIMILARITY SEARCH
-# ============================================================
-
-def similarity_search(
-    vectorstore: Chroma,
-    query: str,
-    k: int = 5,
-):
-    """
-    Compatibility helper.
-
-    Performs plain vector similarity search without the
-    legal reranking pipeline.
-    """
-
-    return vectorstore.similarity_search(
-        query,
-        k=k,
-    )
+    return ranked(analysis["search_query"], act)

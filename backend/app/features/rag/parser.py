@@ -16,8 +16,32 @@ from langchain_core.documents import Document
 # 57. Person arrested...
 # 50A. Obligation...
 #
+# The space after the number is optional: the BNS and BSA PDFs
+# print "57.Whoever abets..." and "1.(1) This Act...".
+#
 SECTION_HEADING_PATTERN = re.compile(
-    r"""^[ \t]*["']?(\d+[A-Za-z]?)[.)\-:][ \t]+(.+?)["']?[ \t]*$"""
+    r"""^[ \t]*["']?(\d+[A-Za-z]?)[.)\-:][ \t]*(?=[^\s\d])(.+?)["']?[ \t]*$"""
+)
+
+
+# Amendment footnotes, which look like section headings:
+#
+# 3. Subs. by s. 33, ibid., for s. 68.
+# 2. The word "Hindu" omitted by s. 3, ibid.
+#
+FOOTNOTE_PATTERN = re.compile(
+    r"""^[ \t]*\d+[.)][ \t]*
+        (?:
+            (?:subs|ins|added|omitted|rep)\b\.?\s+(?:by|ibid)\b
+            |
+            (?:s|ss|cl|sub-s|sections?|clauses?)\b\.?\s*[\dA-Z(].{0,60}?
+                \b(?:ins|subs|omitted|rep|added)\b
+            |
+            the\s+(?:words?|figures?|brackets|letters?|proviso)\b.{0,200}?
+                (?:\bomitted\b|\brep\.|\bsubs\.|\bins\.)
+        )
+    """,
+    re.IGNORECASE | re.VERBOSE,
 )
 
 
@@ -102,6 +126,12 @@ def is_toc_line(line: str) -> bool:
 def is_amendment_item(line: str) -> bool:
     return bool(
         AMENDMENT_ITEM_PATTERN.match(line)
+    )
+
+
+def is_footnote(line: str) -> bool:
+    return bool(
+        FOOTNOTE_PATTERN.match(line)
     )
 
 
@@ -450,10 +480,10 @@ def parse_legal_sections(
             # Table of contents
             # ------------------------------------------------
 
-            if is_toc_line(line):
+            if is_toc_line(line) or is_footnote(line):
 
-                # Do not allow TOC entries to become
-                # legal section headings.
+                # Do not allow TOC entries or footnotes to
+                # become legal section headings.
                 i += 1
                 continue
 
@@ -603,6 +633,12 @@ def parse_legal_sections(
                         current_amendment_item = None
                         current_amendment_target = None
 
+                        # The amendment is over; otherwise this
+                        # section's text would be swallowed by it.
+                        pending_amendment_lines = []
+                        pending_amendment_item = None
+                        pending_amendment_target = None
+
                         current_lines = [
                             f"{section_number}. "
                             f"{possible_title}"
@@ -635,6 +671,10 @@ def parse_legal_sections(
 
                 current_amendment_item = None
                 current_amendment_target = None
+
+                pending_amendment_lines = []
+                pending_amendment_item = None
+                pending_amendment_target = None
 
                 current_lines = [
                     line
